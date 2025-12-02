@@ -583,19 +583,17 @@ def locate_file(data: Union[AnnData, MuData], key: str, file: str):
     file
             A path to the file (e.g. ./atac_fragments.tsv.gz).
     """
-    if isinstance(data, AnnData):
-        adata = data
-    elif isinstance(data, MuData) and "atac" in data.mod:
-        adata = data.mod["atac"]
-    else:
+    if not isinstance(data, AnnData) and not (isinstance(data, MuData) and "atac" in data.mod):
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
     if not os.path.exists(file):
         raise FileNotFoundError(f"File {file} does not exist")
 
-    if "files" not in adata.uns:
-        adata.uns["files"] = dict()
-    adata.uns["files"][key] = file
+    if "files" not in data.uns:
+        data.uns["files"] = dict()
+    
+    # Store absolute path to avoid issues with relative paths
+    data.uns["files"][key] = os.path.abspath(file)
 
 
 def locate_genome(data: Union[AnnData, MuData], fasta_file: str):
