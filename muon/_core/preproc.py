@@ -240,11 +240,11 @@ def l2norm(
         elif isinstance(mod, str):
             mod = [mod]
         if rep is None or isinstance(rep, str):
-            rep = repeat(rep)
+            pass
         if n_pcs is None or isinstance(n_pcs, int):
-            n_pcs = repeat(n_pcs)
+            pass
         if copy:
-            mdata = mdata.copy()
+            pass
         for m, r, n in zip(mod, rep, n_pcs):
             _l2norm(mdata.mod[m], r, n)
 
