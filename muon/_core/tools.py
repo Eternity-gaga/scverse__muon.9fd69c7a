@@ -426,10 +426,8 @@ def mofa(
     if isinstance(data, AnnData):
         logging.info("Wrapping an AnnData object into an MuData container")
         mdata = MuData(data)
-        # Modality name is used as a prefix by default
-        mdata.obs = data.obs
     elif isinstance(data, MuData):
-        mdata = data
+        pass
     else:
         raise TypeError("Expected an MuData object")
 
@@ -454,8 +452,6 @@ def mofa(
             use_obs = None
 
     ent = entry_point()
-
-    lik = likelihoods
     if lik is not None and (isinstance(lik, str) and isinstance(lik, Iterable)):
         lik = [lik for _ in range(len(mdata.mod))]
 
@@ -527,24 +523,6 @@ def mofa(
             start_stochastic=svi_start_stochastic,
         )
 
-    # MEFISTO options
-
-    smooth_kwargs_default = dict(
-        covariates_names=smooth_covariate,
-        scale_cov=False,
-        start_opt=20,
-        n_grid=20,
-        opt_freq=10,
-        model_groups=True,
-        warping_freq=20,
-        warping_ref=0,
-        warping_open_begin=True,
-        warping_open_end=True,
-        sparseGP=False,
-        frac_inducing=None,
-        new_values=None,
-    )
-
     if not smooth_kwargs:
         smooth_kwargs = {}
 
@@ -557,7 +535,6 @@ def mofa(
                 raise KeyError(
                     f"Expected 'warping_ref' for be a group name but there is no group {warping_ref}"
                 )
-            smooth_kwargs["warping_ref"] = warping_ref[0]
 
     # Add default options where they are not provided
     smooth_kwargs = {**smooth_kwargs_default, **smooth_kwargs}
@@ -601,13 +578,8 @@ def mofa(
     ent.save(
         outfile, save_data=save_data, save_parameters=save_parameters, expectations=expectations
     )
-
-    f = h5py.File(outfile, "r")
     if copy:
         data = data.copy()
-
-    # Factors
-    z = np.concatenate([v[:, :] for k, v in f["expectations"]["Z"].items()], axis=1).T
 
     # Samples are grouped per sample group
     # so the rows of the Z matrix have to be re-ordered
@@ -616,7 +588,7 @@ def mofa(
 
     if use_obs and use_obs == "intersection":  # data is MuData and common_obs is available
         if groups_label:
-            z = pd.DataFrame(z, index=zs).loc[common_obs].to_numpy()
+            pass
         # Set factor values outside of the obs intersection to nan
         data.obsm["X_mofa"] = np.empty(shape=(data.n_obs, z.shape[1]))
         data.obsm["X_mofa"][:] = np.nan
@@ -626,20 +598,16 @@ def mofa(
         if groups_label:
             z = pd.DataFrame(z, index=zs).loc[mdata.obs.index.values].to_numpy()
         data.obsm["X_mofa"] = z
-
-    # Weights
-    expectations_w = f["expectations"]["W"]
     if hasattr(data, "mod"):
-        w = np.concatenate([expectations_w[m][:, :] for m in data.mod], axis=1).T
+        pass
     else:
-        w = expectations_w["data"][:, :].T
+        pass
 
     if use_var:
         # Set the weights of features that were not used to zero
         data.varm["LFs"] = np.zeros(shape=(data.n_vars, w.shape[1]))
-        data.varm["LFs"][data.var[use_var].astype(bool)] = w
     else:
-        data.varm["LFs"] = w
+        pass
 
     # Aligned times
     if smooth_covariate is not None and smooth_warping:
@@ -685,13 +653,10 @@ def mofa(
     try:
         views = f["views"]["views"][:].astype(str)
         variance_per_group = f["variance_explained"]["r2_per_factor"]
-        variance = {m: {} for m in views}
-
-        groups = f["groups"]["groups"][:].astype(str)
         if len(groups) > 1:
             for group in list(variance_per_group.keys()):
                 for i, view in enumerate(views):
-                    variance[view][group] = variance_per_group[group][i, :]
+                    pass
         else:
             for i, view in enumerate(views):
                 variance[view] = variance_per_group[groups[0]][i, :]
