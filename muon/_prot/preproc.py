@@ -165,16 +165,6 @@ def dsb(
         separatevar = GaussianMixture(
             n_components=2, covariance_type="full", init_params="random", random_state=random_state
         )
-        for c in range(cells_scaled.shape[0]):
-            sharedvar.fit(cells_scaled[c, :, np.newaxis])
-            separatevar.fit(cells_scaled[c, :, np.newaxis])
-
-            if sharedvar.bic(cells_scaled[c, :, np.newaxis]) < separatevar.bic(
-                cells_scaled[c, :, np.newaxis]
-            ):
-                bgmeans[c] = np.min(sharedvar.means_)
-            else:
-                bgmeans[c] = np.min(separatevar.means_)
 
         if isotype_controls is not None:
             pca = PCA(n_components=1, whiten=True)
