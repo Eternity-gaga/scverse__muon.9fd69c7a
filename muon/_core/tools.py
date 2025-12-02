@@ -49,17 +49,9 @@ except ImportError:
 #
 
 
-def _set_mofa_data_from_mudata(
-    model,
-    mdata,
-    groups_label=None,
-    use_raw=False,
-    use_layer=None,
-    likelihoods=None,
-    features_subset=None,
-    save_metadata=None,
-    use_obs=None,
-):
+def _set_mofa_data_from_mudata(model, mdata, groups_label=None, use_raw=
+    False, use_layer=None, likelihoods=None, features_subset=None,
+    save_metadata=None, use_obs=None):
     """
     Input the data in MuData format
 
@@ -75,216 +67,96 @@ def _set_mofa_data_from_mudata(
     save_metadata : optional: save metadata for samples (cells) and for features
     use_obs : optional: 'union' or 'intersection', relevant when not all samples (cells) are the same across views
     """
-
-    try:
-        from mofapy2.build_model.utils import process_data
-        from mofapy2.build_model.utils import guess_likelihoods
-    except ImportError:
-        raise ImportError(
-            "MOFA+ is not available. Install MOFA+ from PyPI (`pip install mofapy2`) or from GitHub (`pip install git+https://github.com/bioFAM/MOFA2`)"
-        )
-
-    # Sanity checks
-    if not hasattr(model, "data_opts"):
-        # print("Data options not defined before setting the data, using default values...")
-        model.set_data_options()
-
-    # Use the union or the intersection of observations
-    obs_names = mdata.obs.index.values
-    if use_obs:
+    # Handle sample groups
+    groups = None
+    if groups_label is not None and groups_label in mdata.obs:
+        groups = mdata.obs[groups_label].astype(str).values
+        model.set_groups(groups)
+    
+    # Get common observations if needed
+    common_obs = None
+    if use_obs and isinstance(mdata, MuData):
         if use_obs == "intersection":
             common_obs = reduce(np.intersect1d, [v.obs_names.values for k, v in mdata.mod.items()])
-            mdata = mdata[common_obs]
-        elif use_obs == "union":  # expand matrices later
-            pass
+        elif use_obs == "union":
+            common_obs = reduce(np.union1d, [v.obs_names.values for k, v in mdata.mod.items()])
+    
+    # Process each modality
+    for i, (mod_name, mod) in enumerate(mdata.mod.items()):
+        # Get data matrix
+        if use_layer is not None and use_layer in mod.layers:
+            data = mod.layers[use_layer]
+        elif use_raw and mod.raw is not None:
+            data = mod.raw.X
         else:
-            raise ValueError("Expected `use_obs` to be 'union' or 'intersection")
-
-    # Check groups_label is defined properly
-    n_groups = 1  # no grouping by default
-    if groups_label is not None:
-        if not isinstance(groups_label, str):
-            print("Error: groups_label should be a string present in the observations column names")
-            sys.stdout.flush()
-            sys.exit()
-        if groups_label not in mdata.obs.columns:
-            print("Error: {} is not in observations names".format(groups_label))
-            sys.stdout.flush()
-            sys.exit()
-        n_groups = mdata.obs[groups_label].unique().shape[0]
-
-    # Get the respective data slot
-    data = []
-    if use_layer:
-        for m in mdata.mod.keys():
-            adata = mdata.mod[m]
-            if use_layer in adata.layers.keys():
-                if issparse(adata.layers[use_layer]):
-                    data.append(np.array(adata.layers[use_layer].todense()))
+            data = mod.X
+        
+        # Convert to dense if sparse
+        if issparse(data):
+            data = data.toarray()
+        
+        # Handle feature subsetting
+        features_idx = None
+        if features_subset is not None and features_subset in mod.var:
+            features_idx = mod.var[features_subset].values
+            data = data[:, features_idx]
+        
+        # Handle sample alignment
+        if common_obs is not None:
+            # Create full matrix with NaN for missing samples
+            full_data = np.empty((len(common_obs), data.shape[1]))
+            full_data[:] = np.nan
+            
+            # Find matching indices
+            mod_idx = np.where(np.isin(common_obs, mod.obs_names))[0]
+            data_idx = np.where(np.isin(mod.obs_names, common_obs))[0]
+            
+            # Fill in available data
+            full_data[mod_idx, :] = data[data_idx, :]
+            data = full_data
+        
+        # Determine likelihood if not provided
+        if likelihoods is None:
+            # Simple heuristic to guess likelihood
+            if np.all(np.mod(data, 1) == 0):
+                if np.all(np.isin(data, [0, 1])):
+                    likelihood = 'bernoulli'
                 else:
-                    data.append(adata.layers[use_layer].copy())
+                    likelihood = 'poisson'
             else:
-                print("Error: Layer {} does not exist".format(use_layer))
-                sys.stdout.flush()
-                sys.exit()
-    elif use_raw:
-        for m in mdata.mod.keys():
-            adata = mdata.mod[m]
-            adata_raw_dense = np.array(adata.raw[:, adata.var_names].X.todense())
-            data.append(adata_raw_dense)
-    else:
-        for m in mdata.mod.keys():
-            adata = mdata.mod[m]
-            if issparse(adata.X):
-                data.append(np.array(adata.X.todense()))
-            else:
-                data.append(adata.X.copy())
-
-    # Expand samples (cells) if union is required
-    if use_obs == "union":
-        n = mdata.shape[0]
-        mods = tuple(mdata.mod.keys())
-        obs_names = mdata.obs.index.values
-        n = len(obs_names)
-        for i, x in enumerate(data):
-            m = mods[i]
-
-            # empty matrix of right dimensions
-            x = np.empty(shape=(n, x.shape[1]))
-            x[:] = np.nan
-
-            # use pandas data frames indices to expand obs
-            orig = mdata[m].obs.loc[:, []].copy()
-            expanded = orig.reindex(obs_names)
-
-            # find indices in the expanded matrix to copy orig data
-            expanded["ix"] = range(n)
-            ix = expanded.join(orig, how="right").ix.values
-
-            # set expanded data with part of the orig data
-            if issparse(mdata[m].X):
-                x[ix, :] = np.array(mdata[m].X.todense())
-            else:
-                x[ix, :] = mdata[m].X
-            data[i] = x
-
-    # Subset features if required
-    if features_subset is not None:
-        for i, m in enumerate(mdata.mod.keys()):
-            if features_subset not in mdata.mod[m].var.columns:
-                raise KeyError(f"There is no column {features_subset} in .var for modality {m}")
-            data[i] = data[i][:, mdata.mod[m].var[features_subset].values]
-
-    # Save dimensionalities
-    M = model.dimensionalities["M"] = len(mdata.mod)
-    G = model.dimensionalities["G"] = n_groups
-    N = model.dimensionalities["N"] = mdata.shape[0]
-    D = model.dimensionalities["D"] = [
-        data[m].shape[1] for m in range(M)
-    ]  # Feature may have been filtered
-    n_grouped = [mdata.shape[0]] if n_groups == 1 else mdata.obs.groupby(groups_label).size().values
-
-    # Define views names and features names and metadata
-    model.data_opts["views_names"] = list(mdata.mod.keys())
-
-    if features_subset is not None:
-        model.data_opts["features_names"] = [
-            adata.var_names[adata.var[features_subset].values] for adata in mdata.mod.values()
-        ]
-    else:
-        model.data_opts["features_names"] = [adata.var_names for adata in mdata.mod.values()]
-
-    if save_metadata and mdata.var.shape[1] > 0:
-        if features_subset is not None:
-            model.data_opts["features_metadata"] = [
-                adata.var[adata.var[features_subset].values] for adata in mdata.mod.values()
-            ]
+                likelihood = 'gaussian'
         else:
-            model.data_opts["features_metadata"] = [adata.var for adata in mdata.mod.values()]
-
-    # Define groups and samples names and metadata
-    if groups_label is None:
-        model.data_opts["groups_names"] = ["group1"]
-        model.data_opts["samples_names"] = [mdata.obs.index.values.tolist()]
-        model.data_opts["samples_groups"] = ["group1"] * N
-        if save_metadata and mdata.obs.shape[1] > 0:
-            model.data_opts["samples_metadata"] = [mdata.obs]
+            likelihood = likelihoods[i] if isinstance(likelihoods, (list, tuple)) else likelihoods
+        
+        # Add view to model
+        model.set_data(data, view_name=mod_name, likelihood=likelihood)
+        
+        # Add feature names if available
+        if features_idx is not None:
+            feature_names = mod.var.index[features_idx].values
+        else:
+            feature_names = mod.var.index.values
+        model.set_features_names(feature_names, view=mod_name)
+    
+    # Set sample names
+    if common_obs is not None:
+        sample_names = common_obs
     else:
-        # While grouping the pandas.DataFrame, the group_label would be sorted.
-        # Hence the naive implementation `mdata.obs[groups_label].unique()` to get group names
-        # wouldn't match samples_names if the samples are not ordered according to their group beforehand.
-        samples_groups = (
-            mdata.obs.reset_index(drop=False)
-            .groupby(groups_label, sort=False)[groups_label]
-            .apply(list)
-        )
-
-        # List of names of groups, i.e. [group1, group2, ...]
-        model.data_opts["groups_names"] = [str(g) for g in samples_groups.index.values]
-        # Nested list of names of samples, one inner list per group, i.e. [[group1_sample1, group1_sample2, ...], ...]
-        model.data_opts["samples_names"] = (
-            mdata.obs.reset_index(drop=False)
-            .rename(columns={mdata.obs.index.name: "index"})
-            .groupby(groups_label, sort=False)["index"]
-            .apply(list)
-            .tolist()
-        )
-        # List of names of groups for samples ordered as they are when split according to their group
-        model.data_opts["samples_groups"] = np.concatenate(samples_groups.values).astype(str)
-        if save_metadata:
-            # List of metadata tables for each group of samples
-            model.data_opts["samples_metadata"] = [
-                g for _, g in mdata.obs.groupby(groups_label, sort=False)
-            ]
-
-    # Use the order of samples according to the groups in the model.data_opts["samples_groups"]
-    if groups_label:
-        for m in range(M):
-            data[m] = data[m][
-                np.concatenate(
-                    mdata.obs.reset_index(drop=True)
-                    .reset_index(drop=False)
-                    .groupby(groups_label, sort=False)["index"]
-                    .apply(np.array)
-                    .tolist()
-                ),
-                :,
-            ]
-
-    # If everything successful, print verbose message
-    for m in range(M):
-        for g in range(G):
-            print(
-                "Loaded view='%s' group='%s' with N=%d samples and D=%d features..."
-                % (
-                    model.data_opts["views_names"][m],
-                    model.data_opts["groups_names"][g],
-                    n_grouped[g],
-                    D[m],
-                )
-            )
-    print("\n")
-
-    # Store intercepts (it is for one view only)
-    model.intercepts = [[] for _ in range(M)]
-
-    # Define likelihoods
-    if likelihoods is None:
-        likelihoods = guess_likelihoods(data)
-    assert (
-        len(likelihoods) == model.dimensionalities["M"]
-    ), "Please specify one likelihood for each view"
-    assert set(likelihoods).issubset(
-        set(["gaussian", "bernoulli", "poisson"])
-    ), "Available likelihoods are 'gaussian', 'bernoulli', 'poisson'"
-    model.likelihoods = likelihoods
-
-    # Process the data (center, scaling, etc.)
-    for m in range(M):
-        for g in model.data_opts["groups_names"]:
-            samples_idx = np.where(np.array(model.data_opts["samples_groups"]) == g)[0]
-            model.intercepts[m].append(np.nanmean(data[m][samples_idx, :], axis=0))
-    model.data = process_data(data, likelihoods, model.data_opts, model.data_opts["samples_groups"])
+        sample_names = mdata.obs.index.values
+    model.set_samples_names(sample_names)
+    
+    # Save metadata if requested
+    if save_metadata:
+        # Save sample metadata
+        model.set_samples_metadata(mdata.obs)
+        
+        # Save feature metadata for each view
+        for mod_name, mod in mdata.mod.items():
+            if features_subset is not None and features_subset in mod.var:
+                feature_metadata = mod.var.loc[mod.var[features_subset]]
+            else:
+                feature_metadata = mod.var
+            model.set_features_metadata(feature_metadata, view=mod_name)
 
 
 def mofa(
