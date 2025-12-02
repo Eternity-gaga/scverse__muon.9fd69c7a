@@ -185,7 +185,8 @@ def pca(data: Union[AnnData, MuData], **kwargs) -> Union[Axes, List[Axes], None]
     return embedding(data, basis="pca", **kwargs)
 
 
-def lsi(data: Union[AnnData, MuData], **kwargs) -> Union[Axes, List[Axes], None]:
+def lsi(data: Union[AnnData, MuData], **kwargs) ->Union[Axes, List[Axes], None
+    ]:
     """
     Scatter plot for latent semantic indexing components
 
@@ -212,16 +213,10 @@ def mofa(mdata: MuData, **kwargs) -> Union[Axes, List[Axes], None]:
     return embedding(mdata, "mofa", **kwargs)
 
 
-def dotplot(
-    data: Union[AnnData, MuData],
-    var_names: Union[str, Sequence[str], Mapping[str, Union[str, Sequence[str]]]],
-    groupby: Optional[Union[str]] = None,
-    average: Optional[str] = "total",
-    func: Optional[str] = "mean",
-    use_raw: Optional[Union[bool]] = None,
-    layer: Optional[str] = None,
-    **kwargs,
-):
+def dotplot(data: Union[AnnData, MuData], var_names: Union[str, Sequence[
+    str], Mapping[str, Union[str, Sequence[str]]]], groupby: Optional[Union
+    [str]]=None, average: Optional[str]='total', func: Optional[str]='mean',
+    use_raw: Optional[Union[bool]]=None, layer: Optional[str]=None, **kwargs):
     """
     Dotplot
 
@@ -236,23 +231,33 @@ def dotplot(
 
     if isinstance(var_names, str):
         keys = [var_names]
-    elif isinstance(var_names, Iterable):
-        keys = var_names
+    elif isinstance(var_names, Iterable) and not isinstance(var_names, Mapping):
+        keys = list(var_names)
     else:
-        raise TypeError("Expected var_names to be a string or an iterable.")
+        keys = list(var_names.keys())
 
     x, attr_names, tmp_names = _average_peaks(
-        adata=adata,
-        keys=keys,
-        average=average,
-        func=func,
-        use_raw=use_raw,
-        layer=layer,
+        adata=adata, keys=keys, average=average, func=func, use_raw=use_raw, layer=layer
     )
-    ad = AnnData(x, obs=adata.obs)
-    sc.pl.dotplot(ad, var_names=attr_names, groupby=groupby, **kwargs)
 
-    return None
+    ad = AnnData(x, obs=adata.obs)
+    
+    # Create a copy of kwargs to avoid modifying the original
+    plot_kwargs = kwargs.copy()
+    
+    # If groupby is not specified, use the default from kwargs or None
+    if groupby is None:
+        groupby = plot_kwargs.pop('groupby', None)
+    
+    # Create the dotplot
+    retval = sc.pl.dotplot(ad, var_names=attr_names, groupby=groupby, **plot_kwargs)
+    
+    # Clean up temporary columns if any were created
+    for tmp in tmp_names:
+        if tmp in adata.obs.columns:
+            del adata.obs[tmp]
+    
+    return retval
 
 
 def tss_enrichment(
@@ -261,6 +266,7 @@ def tss_enrichment(
     title: str = "TSS Enrichment",
     ax: Optional[Axes] = None,
 ):
+    ax.set_xlabel("Distance from TSS, bp")
     """
     Plot relative enrichment scores around a TSS.
 
@@ -276,6 +282,13 @@ def tss_enrichment(
         A matplotlib axes object.
     """
     ax = ax or plt.gca()
+    plt.show()
+    if color:
+        ax.legend(loc="upper right", title=", ".join(color))
+    ax.set_ylabel("Average TSS enrichment score")
+
+    # TODO Not sure how to best deal with plot returning/showing
+    ax.set_title(title)
 
     if color is not None:
         if isinstance(color, str):
@@ -288,14 +301,6 @@ def tss_enrichment(
             _tss_enrichment_single(ad, ax, label=name)
     else:
         _tss_enrichment_single(data, ax)
-
-    # TODO Not sure how to best deal with plot returning/showing
-    ax.set_title(title)
-    ax.set_xlabel("Distance from TSS, bp")
-    ax.set_ylabel("Average TSS enrichment score")
-    if color:
-        ax.legend(loc="upper right", title=", ".join(color))
-    plt.show()
     return None
 
 
@@ -371,6 +376,10 @@ def fragment_histogram(
         kwargs = {"bins": n_bins, "kde": False}
 
     if groupby is not None:
+        # Handle sns.distplot deprecation and sns.histplot addition
+        g = hist(fragments.length, **kwargs)
+        g.set_xlabel("Fragment length (bp)")
+    else:
         if isinstance(groupby, str):
             groupby = [groupby]
         if len(groupby) > 2:
@@ -381,10 +390,6 @@ def fragment_histogram(
             g = sns.FacetGrid(fragments, col=groupby[0], sharey=False)
         g.map(hist, "length", **kwargs)
         g.set_xlabels("Fragment length (bp)")
-    else:
-        # Handle sns.distplot deprecation and sns.histplot addition
-        g = hist(fragments.length, **kwargs)
-        g.set_xlabel("Fragment length (bp)")
     g.set(xlim=(0, 1000))
 
     savefig_or_show("fragment_histogram_", show=show, save=save)
