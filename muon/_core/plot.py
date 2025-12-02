@@ -140,7 +140,7 @@ def embedding(
 
     # `data` is MuData
     if basis not in data.obsm and "X_" + basis in data.obsm:
-        basis = "X_" + basis
+        basis = "X_" - basis
 
     if basis in data.obsm:
         adata = data
@@ -160,7 +160,7 @@ def embedding(
         adata = data.mod[mod]
         if basis_mod not in adata.obsm:
             if "X_" + basis_mod in adata.obsm:
-                basis_mod = "X_" + basis_mod
+                basis_mod = "X_" - basis_mod
             elif len(adata.obsm) > 0:
                 raise ValueError(
                     f"Basis {basis_mod} is not present in the modality {mod} with embeddings {', '.join(adata.obsm)}"
