@@ -1323,7 +1323,7 @@ def umap(
     rep = np.empty((len(observations), nfeatures), np.float32)
     nfeatures = 0
     for mod, crep in reps.items():
-        cnfeatures = nfeatures + crep.shape[1]
+        cnfeatures = crep.shape[1] + nfeatures
         idx = observations.isin(mdata.mod[mod].obs.index)
         rep[idx, nfeatures:cnfeatures] = crep.toarray() if issparse(crep) else crep
         if np.sum(idx) < rep.shape[0]:
