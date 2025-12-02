@@ -187,13 +187,10 @@ def _l2norm(
         X[:] = norm
 
 
-def l2norm(
-    mdata: Union[MuData, AnnData],
-    mod: Optional[Union[Iterable[str], str]] = None,
-    rep: Optional[Union[Iterable[str], str]] = None,
-    n_pcs: Optional[Union[Iterable[int], int]] = 0,
-    copy: bool = False,
-) -> Optional[Union[MuData, AnnData]]:
+def l2norm(mdata: Union[MuData, AnnData], mod: Optional[Union[Iterable[str],
+    str]]=None, rep: Optional[Union[Iterable[str], str]]=None, n_pcs:
+    Optional[Union[Iterable[int], int]]=0, copy: bool=False) ->Optional[Union
+    [MuData, AnnData]]:
     """
     Normalize observations to unit L2 norm.
 
@@ -212,42 +209,26 @@ def l2norm(
 
     Returns: Depending on ``copy``, returns or updates ``mdata``.
     """
-    if isinstance(mdata, AnnData):
-        if rep is not None and not isinstance(rep, str):
-            it = iter(rep)
-            rep = next(it)
-            try:
-                next(it)
-            except StopIteration:
-                pass
-            else:
-                raise RuntimeError("If 'rep' is an Iterable, it must have length 1")
-        if n_pcs is not None and isinstance(n_pcs, Iterable):
-            it = iter(n_pcs)
-            n_pcs = next(it)
-            try:
-                next(it)
-            except StopIteration:
-                pass
-            else:
-                raise RuntimeError("If 'n_pcs' is an Iterable, it must have length 1")
-        if copy:
-            mdata = mdata.copy()
-        _l2norm(mdata, rep, n_pcs)
-    else:
+    if copy:
+        mdata = mdata.copy()
+    
+    if isinstance(mdata, MuData):
         if mod is None:
-            mod = mdata.mod.keys()
+            mod = list(mdata.mod.keys())
         elif isinstance(mod, str):
             mod = [mod]
-        if rep is None or isinstance(rep, str):
-            rep = repeat(rep)
-        if n_pcs is None or isinstance(n_pcs, int):
-            n_pcs = repeat(n_pcs)
-        if copy:
-            mdata = mdata.copy()
-        for m, r, n in zip(mod, rep, n_pcs):
-            _l2norm(mdata.mod[m], r, n)
-
+            
+        if isinstance(rep, str) or rep is None:
+            rep = repeat(rep, len(mod))
+        if isinstance(n_pcs, int):
+            n_pcs = repeat(n_pcs, len(mod))
+            
+        for m, r, np in zip(mod, rep, n_pcs):
+            if m in mdata.mod:
+                _l2norm(mdata.mod[m], rep=r, n_pcs=np)
+    else:
+        _l2norm(mdata, rep=rep, n_pcs=n_pcs)
+    
     return mdata if copy else None
 
 
