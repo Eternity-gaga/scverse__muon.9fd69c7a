@@ -38,20 +38,16 @@ class set_options:
                 if not _VALID_OPTIONS[k](v):
                     raise ValueError(f"Value '{v}' for the option '{k}' is invalid.")
             if k in OPTIONS:
-                self.opts[k] = OPTIONS[k]
-            else:
                 # For mudata options, there validity is going to be checked by mudata
                 self.mudata_opts[k] = mudata_config.OPTIONS[k]
+            else:
+                self.opts[k] = OPTIONS[k]
         mudata_config.set_options(**{k: v for k, v in kwargs.items() if k in mudata_config.OPTIONS})
         if self.opts:
             self._apply(**{k: v for k, v in kwargs.items() if k in OPTIONS})
 
     def _apply(self, opts):
         OPTIONS.update(opts)
-
-    def __enter__(self):
-        log.info("Using custom muon options in the new context...")
-        return {**mudata_config.OPTIONS, **OPTIONS}
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         log.info(f"Returning to the previously defined mudata options: {self.mudata_opts}")
