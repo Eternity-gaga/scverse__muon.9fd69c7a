@@ -45,29 +45,31 @@ def lsi(data: Union[AnnData, MuData], scale_embeddings=True, n_comps=50):
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
-    # In an unlikely scnenario when there are less 50 features, set n_comps to that value
-    n_comps = min(n_comps, adata.X.shape[1])
+    # Check if data is sparse matrix
+    if not scipy.sparse.issparse(adata.X):
+        adata.X = scipy.sparse.csr_matrix(adata.X)
 
-    logging.info("Performing SVD")
-    cell_embeddings, svalues, peaks_loadings = svds(adata.X, k=n_comps)
+    # TF-IDF transformation
+    n_peaks = adata.X.shape[1]
+    idf = np.log(1 + n_peaks / np.array(adata.X.sum(axis=0)).squeeze())
+    tf = adata.X.multiply(1 / np.array(adata.X.sum(axis=1)).squeeze()[:, None])
+    tfidf = tf.multiply(idf)
 
-    # Re-order components in the descending order
-    cell_embeddings = cell_embeddings[:, ::-1]
-    svalues = svalues[::-1]
-    peaks_loadings = peaks_loadings[::-1, :]
+    # Perform SVD
+    U, s, Vt = svds(tfidf, k=n_comps)
+    X_lsi = U * s
 
+    # Scale embeddings to zero mean and unit variance
     if scale_embeddings:
-        cell_embeddings = (cell_embeddings - cell_embeddings.mean(axis=0)) / cell_embeddings.std(
-            axis=0
-        )
+        X_lsi = (X_lsi - X_lsi.mean(axis=0)) / X_lsi.std(axis=0)
 
-    stdev = svalues / np.sqrt(adata.X.shape[0] - 1)
+    # Store results in adata
+    adata.obsm['X_lsi'] = X_lsi
+    adata.uns['lsi'] = {}
+    adata.uns['lsi']['variance_explained'] = s**2 / np.sum(s**2)
+    adata.uns['lsi']['components'] = Vt
 
-    adata.obsm["X_lsi"] = cell_embeddings
-    adata.uns["lsi"] = {"stdev": stdev}
-    adata.varm["LSI"] = peaks_loadings.T
-
-    return None
+    return adata
 
 
 #
