@@ -473,13 +473,6 @@ def neighbors(
             observations2 = observations1.intersection(mdata.mod[mod2].obs.index)
             Xidx = np.where(observations1.isin(observations2))[0]
             r = np.empty(shape=(len(observations2), X.shape[1]), dtype=neighbordistances.dtype)
-            # alternative to the loop would be broadcasting, but this requires converting the sparse
-            # connectivity matrix to a dense ndarray and producing a temporary 3d array of size
-            # n_cells x n_cells x n_genes => requires a lot of memory
-            for i, cell in enumerate(Xidx):
-                r[i, :] = np.asarray(
-                    np.mean(X[neighbordistances[cell, :].nonzero()[1], :], axis=0)
-                ).squeeze()
 
             theta = np.exp(
                 -np.maximum(np.linalg.norm(X[Xidx, :] - r, ord=2, axis=-1) - nndistances[Xidx], 0)
