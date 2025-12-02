@@ -203,13 +203,13 @@ def umap(data: Union[AnnData, MuData], **kwargs) -> Union[Axes, List[Axes], None
     return embedding(data, basis="umap", **kwargs)
 
 
-def mofa(mdata: MuData, **kwargs) -> Union[Axes, List[Axes], None]:
+def mofa(mdata: MuData, **kwargs) ->Union[Axes, List[Axes], None]:
     """
     Scatter plot in MOFA factors coordinates
 
     See sc.pl.embedding for details.
     """
-    return embedding(mdata, "mofa", **kwargs)
+    return embedding(mdata, basis="mofa", **kwargs)
 
 
 def dotplot(
@@ -278,6 +278,8 @@ def tss_enrichment(
     ax = ax or plt.gca()
 
     if color is not None:
+        _tss_enrichment_single(data, ax)
+    else:
         if isinstance(color, str):
             color = [color]
 
@@ -286,8 +288,6 @@ def tss_enrichment(
         for name, group in groups:
             ad = data[group.index]
             _tss_enrichment_single(ad, ax, label=name)
-    else:
-        _tss_enrichment_single(data, ax)
 
     # TODO Not sure how to best deal with plot returning/showing
     ax.set_title(title)
