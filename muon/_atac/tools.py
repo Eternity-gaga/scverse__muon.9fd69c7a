@@ -704,9 +704,9 @@ def initialise_default_files(data: Union[AnnData, MuData], path: Union[str, Path
     if isinstance(data, AnnData):
         adata = data
     elif isinstance(data, MuData) and "atac" in data.mod:
-        adata = data.mod["atac"]
-    else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
+    else:
+        adata = data.mod["atac"]
 
     # 2) Add peak annotation
 
