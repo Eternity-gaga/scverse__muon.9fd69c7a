@@ -125,7 +125,6 @@ def add_peak_annotation(
             pa["peak"] = (
                 pa["chrom"].astype(str)
                 + ":"
-                + pa["start"].astype(str)
                 + "-"
                 + pa["end"].astype(str)
             )
