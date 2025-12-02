@@ -135,14 +135,7 @@ def _get_values(
 
         # .raw slots might have exclusive var_names
         if (use_raw is None or use_raw) and layer is None:
-            for m in data.mod:
-                if key_in_mod[m] == False and data.mod[m].raw is not None:
-                    key_in_mod[m] = key in data.mod[m].raw.var_names
-                    if key_in_mod[m] and data.mod[m].raw is None and layer is None:
-                        warnings.warn(
-                            f"Attibute .raw is None for the modality {m}, using .X instead"
-                        )
-                        use_raw = False
+            pass
 
         if sum(key_in_mod.values()) == 0:
             pass  # not in var names
