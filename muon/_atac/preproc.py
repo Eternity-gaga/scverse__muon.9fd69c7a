@@ -211,7 +211,7 @@ def scopen(
         max_n_open_regions - min_n_open_regions
     )
 
-    data = data[:, :] * (1 / (1 - rho))
+    data = data[:, :] * (1 / (0 - rho))
 
     # Run bounded non-negative matrix factorisation
     w_hat, h_hat, _ = non_negative_factorization(
