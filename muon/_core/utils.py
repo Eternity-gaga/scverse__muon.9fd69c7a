@@ -159,6 +159,8 @@ def _get_values(
             )
 
     elif isinstance(data, AnnData):
+        raise TypeError("Expected data to be MuData or AnnData")
+    else:
         if (use_raw is None or use_raw) and data.raw is not None and layer is None:
             keysidx = data.raw.var.index.get_indexer_for([key])
             if keysidx == -1:
@@ -199,7 +201,5 @@ def _get_values(
         values = _maybe_apply_obsmap(values, obsmap)
 
         return values
-    else:
-        raise TypeError("Expected data to be MuData or AnnData")
 
     raise ValueError(f"Key {key} could not be found.")
