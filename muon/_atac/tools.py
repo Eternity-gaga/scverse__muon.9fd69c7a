@@ -506,9 +506,6 @@ def scan_sequences(
     matches = []
     for seq in sequences:
         results = motif_scanner.scan(seq)
-        for i, rs in enumerate(results):
-            for r in rs:
-                matches.append((seq, motifs[i], r.pos, r.score))
 
     matches = pd.DataFrame(matches)
     matches.columns = ["sequence", "motif_id", "position", "score"]
