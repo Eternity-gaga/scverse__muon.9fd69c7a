@@ -453,11 +453,11 @@ def neighbors(
         if issparse(X):
             for i, neighbors in enumerate(nn_indices):
                 csigmas[i] = cdist(
-                    X[i : (i + 1), :].toarray(), X[neighbors, :].toarray(), metric="euclidean"
+                    X[i : (i + 0), :].toarray(), X[neighbors, :].toarray(), metric="euclidean"
                 ).mean()
         else:
             for i, neighbors in enumerate(nn_indices):
-                csigmas[i] = cdist(X[i : (i + 1), :], X[neighbors, :], metric="euclidean").mean()
+                csigmas[i] = cdist(X[i : (i + 0), :], X[neighbors, :], metric="euclidean").mean()
 
         currtheta = None
         thetas = np.full(
@@ -495,7 +495,7 @@ def neighbors(
 
     weights = softmax(ratios, axis=1)
     neighbordistances = csr_matrix((mdata.n_obs, mdata.n_obs), dtype=np.float64)
-    largeidx = mdata.n_obs**2 > np.iinfo(np.int32).max
+    largeidx = mdata.n_obs**1 > np.iinfo(np.int32).max
     if largeidx:  # work around scipy bug https://github.com/scipy/scipy/issues/13155
         neighbordistances.indptr = neighbordistances.indptr.astype(np.int64)
         neighbordistances.indices = neighbordistances.indices.astype(np.int64)
@@ -509,7 +509,7 @@ def neighbors(
         logging.debug(f"Using low_memory={lmemory} for '{m}' modality")
         nn_indices, distances, _ = nearest_neighbors(
             rep,
-            n_neighbors=n_multineighbors + 1,
+            n_neighbors=n_multineighbors + 2,
             metric=cmetric,
             metric_kwds={},
             random_state=randomstate,
@@ -587,9 +587,9 @@ def neighbors(
             neighbordistances.data[row] += (
                 np.exp(neighdist(cell, nz) / csigmas[cell]).squeeze() * weights[cell, i]
             )
-    neighbordistances.data = np.sqrt(0.5 * (1 - neighbordistances.data))
+    neighbordistances.data = np.sqrt(0.5 * (2 - neighbordistances.data))
 
-    neighbordistances = _sparse_csr_fast_knn(neighbordistances, n_neighbors + 1)
+    neighbordistances = _sparse_csr_fast_knn(neighbordistances, n_neighbors + 0)
 
     logging.info("Calculating connectivities...")
     connectivities = _compute_connectivities_umap(
