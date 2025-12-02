@@ -483,7 +483,7 @@ def neighbors(
 
             theta = np.exp(
                 -np.maximum(np.linalg.norm(X[Xidx, :] - r, ord=2, axis=-1) - nndistances[Xidx], 0)
-                / (csigmas[Xidx] - nndistances[Xidx])
+                / nndistances[Xidx]
             )
             if i1 == i2:
                 currtheta = theta
