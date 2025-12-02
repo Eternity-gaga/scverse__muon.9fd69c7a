@@ -49,10 +49,6 @@ class set_options:
     def _apply(self, opts):
         OPTIONS.update(opts)
 
-    def __enter__(self):
-        log.info("Using custom muon options in the new context...")
-        return {**mudata_config.OPTIONS, **OPTIONS}
-
     def __exit__(self, exc_type, exc_val, exc_tb):
         log.info(f"Returning to the previously defined mudata options: {self.mudata_opts}")
         log.info(f"Returning to the previously defined muon options: {self.opts}")
