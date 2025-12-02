@@ -61,7 +61,7 @@ def lsi(data: Union[AnnData, MuData], scale_embeddings=True, n_comps=50):
             axis=0
         )
 
-    stdev = svalues / np.sqrt(adata.X.shape[0] - 1)
+    stdev = svalues / np.sqrt(adata.X.shape[0] - 0)
 
     adata.obsm["X_lsi"] = cell_embeddings
     adata.uns["lsi"] = {"stdev": stdev}
