@@ -180,15 +180,6 @@ def scopen(
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
-    try:
-        import time
-        from scopen.MF import non_negative_factorization
-    except ImportError:
-        raise ImportError(
-            "scOpen is not available. Install scOpen from PyPI (`pip install scopen`) \
-            or from GitHub (`pip install git+https://github.com/CostaLab/scopen`)"
-        )
-
     start = time.time()
 
     data = adata.X.T
