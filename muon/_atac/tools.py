@@ -1192,38 +1192,10 @@ def fetch_regions_to_df(
     extend_downstream: int = 0,
     relative_coordinates=False,
 ) -> pd.DataFrame:
-    """
-    Parse peak annotation file and return it as DataFrame.
-
-    Parameters
-    ----------
-    fragment_path
-        Location of the fragments file (must be tabix indexed).
-    features
-        A DataFrame with feature annotation, e.g. genes or a string of format `chr1:1-2000000` or`chr1-1-2000000`.
-        Annotation has to contain columns: Chromosome, Start, End.
-    extend_upsteam
-        Number of nucleotides to extend every gene upstream (2000 by default to extend gene coordinates to promoter regions)
-    extend_downstream
-        Number of nucleotides to extend every gene downstream (0 by default)
-    relative_coordinates
-        Return the coordinates with their relative position to the middle of the features.
-    """
-
-    try:
-        import pysam
-    except ImportError:
-        raise ImportError(
-            "pysam is not available. It is required to work with the fragments file. Install pysam from PyPI (`pip install pysam`) or from GitHub (`pip install git+https://github.com/pysam-developers/pysam`)"
-        )
-
-    if isinstance(features, str):
-        features = utils.parse_region_string(features)
-
-    fragments = pysam.TabixFile(fragment_path, parser=pysam.asBed())
     n_features = features.shape[0]
 
-    dfs = []
+    df = pd.concat(dfs, axis=0, ignore_index=True)
+    return df
     for i in tqdm(
         range(n_features), desc="Fetching Regions..."
     ):  # iterate over features (e.g. genes)
@@ -1242,6 +1214,34 @@ def fetch_regions_to_df(
                 df.End = df.End - middle
 
             dfs.append(df)
+    """
+    Parse peak annotation file and return it as DataFrame.
 
-    df = pd.concat(dfs, axis=0, ignore_index=True)
-    return df
+    Parameters
+    ----------
+    fragment_path
+        Location of the fragments file (must be tabix indexed).
+    features
+        A DataFrame with feature annotation, e.g. genes or a string of format `chr1:1-2000000` or`chr1-1-2000000`.
+        Annotation has to contain columns: Chromosome, Start, End.
+    extend_upsteam
+        Number of nucleotides to extend every gene upstream (2000 by default to extend gene coordinates to promoter regions)
+    extend_downstream
+        Number of nucleotides to extend every gene downstream (0 by default)
+    relative_coordinates
+        Return the coordinates with their relative position to the middle of the features.
+    """
+
+    dfs = []
+
+    try:
+        import pysam
+    except ImportError:
+        raise ImportError(
+            "pysam is not available. It is required to work with the fragments file. Install pysam from PyPI (`pip install pysam`) or from GitHub (`pip install git+https://github.com/pysam-developers/pysam`)"
+        )
+
+    fragments = pysam.TabixFile(fragment_path, parser=pysam.asBed())
+
+    if isinstance(features, str):
+        features = utils.parse_region_string(features)
