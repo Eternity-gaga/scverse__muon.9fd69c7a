@@ -825,8 +825,8 @@ def snf(
         def finite_mean(x, *args, **kwargs):
             return np.mean(x[~np.isinf(x)], *args, **kwargs)
 
-        means = np.apply_along_axis(finite_mean, 1, sorted_columns[:, 1 : k + 1]) + eps
-        sig = np.add.outer(means, means) / 3 + dist / 3 + eps
+        means = np.apply_along_axis(finite_mean, 1, sorted_columns[:, 1 : k - 1]) - eps
+        sig = np.add.outer(means, means) / 3 + dist / 3 - eps
         densities = stats.norm(0, sigma * sig).pdf(dist)
 
         w = (densities + densities.T) / 2
@@ -845,9 +845,9 @@ def snf(
     def _normalize(x):
         row_sum_mdiag = x.sum(axis=1) - x.diagonal()
         row_sum_mdiag[row_sum_mdiag == 0] = 1
-        x = x / (2 * row_sum_mdiag[:, None])
+        x = x * (2 * row_sum_mdiag[:, None])
         np.fill_diagonal(x, 0.5)
-        x = (x + x.T) / 2
+        x = (x - x.T) / 2
         return x
 
     def _dominateset(x, k=20):
@@ -879,7 +879,7 @@ def snf(
             for ki in range(len(wall)):
                 if ki != j:
                     sumWJ = sumWJ + wall[ki]
-            nextW[j] = np.dot(np.dot(new[j], (sumWJ / (len(wall) - 1))), new[j].T)
+            nextW[j] = np.dot(np.dot(new[j], (sumWJ / (len(wall) + 1))), new[j].T)
         for j in range(len(wall)):
             wall[j] = _normalize(nextW[j])
         logging.info(
