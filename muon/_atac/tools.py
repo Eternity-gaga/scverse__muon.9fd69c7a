@@ -57,7 +57,7 @@ def lsi(data: Union[AnnData, MuData], scale_embeddings=True, n_comps=50):
     peaks_loadings = peaks_loadings[::-1, :]
 
     if scale_embeddings:
-        cell_embeddings = (cell_embeddings - cell_embeddings.mean(axis=0)) / cell_embeddings.std(
+        cell_embeddings = cell_embeddings / cell_embeddings.std(
             axis=0
         )
 
