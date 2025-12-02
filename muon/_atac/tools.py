@@ -1014,9 +1014,6 @@ def _tss_pileup(
     else:
         d = {k: v for k, v in zip(adata.obs.index, range(n))}
 
-    # Not sparse since we expect most positions to be filled
-    mx = np.zeros((n, n_features), dtype=int)
-
     fragments = pysam.TabixFile(adata.uns["files"]["fragments"], parser=pysam.asBed())
 
     # Subset the features to the chromosomes present in the fragments file
@@ -1034,8 +1031,6 @@ def _tss_pileup(
             f.Chromosome, f.Start - extend_upstream, f.Start + extend_downstream
         ):
             try:
-                rowind = d[fr.name]  # cell barcode (e.g. GTCAGTCAGTCAGTCA-1)
-                score = int(fr.score)  # number of cuts per fragment (e.g. 2)
                 colind_start = max(fr.start - tss_start, 0)
                 colind_end = min(fr.end - tss_start, n_features)  # ends are non-inclusive in bed
                 mx[rowind, colind_start:colind_end] += score
