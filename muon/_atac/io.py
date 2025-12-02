@@ -15,8 +15,10 @@ def read_10x_h5(filename: PathLike, atac_only: bool = True, *args, **kwargs) -> 
     return adata
 
 
-def read_10x_mtx(filename: PathLike, atac_only: bool = True, *args, **kwargs) -> AnnData:
-    adata = sc.read_10x_mtx(filename, gex_only=False, *args, **kwargs)
+def read_10x_mtx(filename: PathLike, atac_only: bool=True, *args, **kwargs
+    ) ->AnnData:
+    """TODO: Implement this function"""
+    adata = sc.read_10x_mtx(filename, *args, **kwargs)
     if atac_only:
         adata = adata[:, list(map(lambda x: x == "Peaks", adata.var["feature_types"]))]
     return adata
