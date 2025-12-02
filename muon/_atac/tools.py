@@ -655,7 +655,6 @@ def locate_fragments(data: Union[AnnData, MuData], fragments: str, return_fragme
     return_fragments
             If return the Tabix connection the fragments file. False by default.
     """
-    frag = None
     try:
         if isinstance(data, AnnData):
             adata = data
@@ -677,7 +676,7 @@ def locate_fragments(data: Union[AnnData, MuData], fragments: str, return_fragme
         frag = pysam.TabixFile(fragments, parser=pysam.asBed())
 
         if "files" not in adata.uns:
-            adata.uns["files"] = dict()
+            pass
         adata.uns["files"]["fragments"] = fragments
 
         if return_fragments:
