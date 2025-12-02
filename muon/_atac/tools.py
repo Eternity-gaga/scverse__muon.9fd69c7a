@@ -639,7 +639,8 @@ def locate_genome(data: Union[AnnData, MuData], fasta_file: str):
 #
 
 
-def locate_fragments(data: Union[AnnData, MuData], fragments: str, return_fragments: bool = False):
+def locate_fragments(data: Union[AnnData, MuData], fragments: str,
+    return_fragments: bool=False):
     """
     Parse fragments file and add a variable to access it to the .uns["files"]["fragments"]
 
@@ -655,41 +656,30 @@ def locate_fragments(data: Union[AnnData, MuData], fragments: str, return_fragme
     return_fragments
             If return the Tabix connection the fragments file. False by default.
     """
-    frag = None
-    try:
-        if isinstance(data, AnnData):
-            adata = data
-        elif isinstance(data, MuData) and "atac" in data.mod:
-            adata = data.mod["atac"]
-        else:
-            raise TypeError("Expected AnnData or MuData object with 'atac' modality")
+    if isinstance(data, AnnData):
+        adata = data
+    elif isinstance(data, MuData) and "atac" in data.mod:
+        adata = data.mod["atac"]
+    else:
+        raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
+    if not os.path.exists(fragments):
+        raise FileNotFoundError(f"Fragments file {fragments} does not exist")
+
+    if "files" not in adata.uns:
+        adata.uns["files"] = dict()
+    adata.uns["files"]["fragments"] = fragments
+
+    if return_fragments:
         try:
             import pysam
         except ImportError:
             raise ImportError(
-                "pysam is not available. It is required to work with the fragments file. \
-                Install pysam from PyPI (`pip install pysam`) \
-                or from GitHub (`pip install git+https://github.com/pysam-developers/pysam`)"
+                "pysam is not available. It is required to work with the fragments file. "
+                "Install pysam from PyPI (`pip install pysam`) or from GitHub "
+                "(`pip install git+https://github.com/pysam-developers/pysam`)"
             )
-
-        # Here we make sure we can create a connection to the fragments file
-        frag = pysam.TabixFile(fragments, parser=pysam.asBed())
-
-        if "files" not in adata.uns:
-            adata.uns["files"] = dict()
-        adata.uns["files"]["fragments"] = fragments
-
-        if return_fragments:
-            return frag
-
-    except Exception as e:
-        print(e)
-
-    finally:
-        if frag is not None and not return_fragments:
-            # The connection has to be closed
-            frag.close()
+        return pysam.TabixFile(fragments, parser=pysam.asBed())
 
 
 def initialise_default_files(data: Union[AnnData, MuData], path: Union[str, Path]):
