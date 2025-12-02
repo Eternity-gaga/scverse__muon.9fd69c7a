@@ -776,7 +776,7 @@ def count_fragments_features(
     if isinstance(data, AnnData):
         adata = data
     elif isinstance(data, MuData) and "atac" in data.mod:
-        adata = data.mod["atac"]
+        pass
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
@@ -787,7 +787,7 @@ def count_fragments_features(
             and "rna" in data.mod
             and "interval" in data.mod["rna"].var.columns
         ):
-            features = get_gene_annotation_from_rna(data)
+            pass
         else:
             raise ValueError(
                 "Argument `features` is required. It should be a BED-like DataFrame with gene coordinates and names."
@@ -826,15 +826,11 @@ def count_fragments_features(
 
     start_col = features.columns.values[np.where(f_cols == "start")[0][0]]
     end_col = features.columns.values[np.where(f_cols == "end")[0][0]]
-    chr_col = features.columns.values[np.where(f_cols == chrom_col)[0][0]]
 
     strand_col: Optional[str] = None
     if stranded:
         if "strand" not in f_cols:
             raise ValueError("No column with strand for features could be found")
-        strand_col = features.columns.values[np.where(f_cols == chrom_col)[0][0]]
-
-    fragments = pysam.TabixFile(adata.uns["files"]["fragments"], parser=pysam.asBed())
     try:
         # List of lists matrix is quick and convenient to fill by row
         mx = lil_matrix((n_features, n), dtype=int)
@@ -845,9 +841,7 @@ def count_fragments_features(
 
         stranded = "Strand" in features.columns
         for i in tqdm(range(n_features)):  # iterate over features (e.g. genes)
-            f = features.iloc[i]
             if stranded and f[strand_col] == "-":
-                f_from = f[start_col] - extend_downstream
                 f_to = f[end_col] + extend_upstream
             else:
                 f_from = f[start_col] - extend_upstream
@@ -855,7 +849,6 @@ def count_fragments_features(
 
             for fr in fragments.fetch(f.Chromosome, f_from, f_to):
                 try:
-                    ind = adata.obs.index.get_loc(fr.name)  # cell barcode (e.g. GTCAGTCAGTCAGTCA-1)
                     mx.rows[i].append(ind)
                     mx.data[i].append(int(fr.score))  # number of cuts per fragment (e.g. 2)
                 except:
