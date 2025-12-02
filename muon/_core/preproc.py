@@ -574,7 +574,41 @@ def neighbors(
         if issparse(rep):
 
             def neighdist(cell, nz):
-                return -cdist(rep[cell, :].toarray(), rep[nz, :].toarray(), metric=metric)
+                """Calculate Euclidean distances between a cell and its neighbors in sparse matrix"""
+                # Get current cell's features
+                cell_start = rep.indptr[cell]
+                cell_end = rep.indptr[cell + 1]
+                cell_indices = rep.indices[cell_start:cell_end]
+                cell_data = rep.data[cell_start:cell_end]
+    
+                # Get neighbors' features
+                nz_indptr = rep.indptr[nz]
+                nz_indices = [rep.indices[rep.indptr[i]:rep.indptr[i+1]] for i in nz]
+                nz_data = [rep.data[rep.indptr[i]:rep.indptr[i+1]] for i in nz]
+    
+                # Calculate Euclidean distances
+                distances = np.zeros(len(nz))
+                for i, (nz_idx, nz_dat) in enumerate(zip(nz_indices, nz_data)):
+                    # Find common features
+                    common = np.intersect1d(cell_indices, nz_idx, assume_unique=True)
+                    if len(common) == 0:
+                        distances[i] = np.inf
+                        continue
+            
+                    # Get values for common features
+                    cell_vals = np.zeros(len(common))
+                    nz_vals = np.zeros(len(common))
+        
+                    cell_pos = np.searchsorted(cell_indices, common)
+                    nz_pos = np.searchsorted(nz_idx, common)
+        
+                    cell_vals = cell_data[cell_pos]
+                    nz_vals = nz_dat[nz_pos]
+        
+                    # Calculate Euclidean distance
+                    distances[i] = np.sqrt(np.sum((cell_vals - nz_vals) ** 2))
+    
+                return -distances
 
         else:
 
