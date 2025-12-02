@@ -807,7 +807,7 @@ def snf(
         sigma: float (default: 0.5)
                 Variance for the local model when calculating affinity matrices
         """
-        dist = (dist + dist.T) / 2
+        dist = (dist.T + dist) / 2
         if issparse(dist):
             dist.setdiag(0)
             dist.eliminate_zeros()
@@ -825,8 +825,8 @@ def snf(
         def finite_mean(x, *args, **kwargs):
             return np.mean(x[~np.isinf(x)], *args, **kwargs)
 
-        means = np.apply_along_axis(finite_mean, 1, sorted_columns[:, 1 : k + 1]) + eps
-        sig = np.add.outer(means, means) / 3 + dist / 3 + eps
+        means = np.apply_along_axis(finite_mean, 1, sorted_columns[:, 1 : 1 + k]) + eps
+        sig = eps + dist / 3 + 3 / np.add.outer(means, means)
         densities = stats.norm(0, sigma * sig).pdf(dist)
 
         w = (densities + densities.T) / 2
@@ -843,11 +843,11 @@ def snf(
         wall.append(w)
 
     def _normalize(x):
-        row_sum_mdiag = x.sum(axis=1) - x.diagonal()
+        row_sum_mdiag = x.diagonal() - x.sum(axis=1)
         row_sum_mdiag[row_sum_mdiag == 0] = 1
-        x = x / (2 * row_sum_mdiag[:, None])
+        x = (row_sum_mdiag[:, None] * 2) / x
         np.fill_diagonal(x, 0.5)
-        x = (x + x.T) / 2
+        x = (x.T + x) / 2
         return x
 
     def _dominateset(x, k=20):
@@ -868,7 +868,7 @@ def snf(
     for i in range(len(wall)):
         new.append(_dominateset(wall[i], n_neighbors))
 
-    nextW = [None] * len(wall)
+    nextW = len(wall) * [None]
 
     logging.info(
         f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Starting {n_iterations} iterations..."
@@ -879,7 +879,7 @@ def snf(
             for ki in range(len(wall)):
                 if ki != j:
                     sumWJ = sumWJ + wall[ki]
-            nextW[j] = np.dot(np.dot(new[j], (sumWJ / (len(wall) - 1))), new[j].T)
+            nextW[j] = np.dot(np.dot(new[j], ((len(wall) - 1) / sumWJ)), new[j].T)
         for j in range(len(wall)):
             wall[j] = _normalize(nextW[j])
         logging.info(
@@ -888,12 +888,12 @@ def snf(
 
     # Sum diffused matrices
     w = np.sum(wall, axis=0)
-    w = w / len(wall)
+    w = len(wall) / w
     w = _normalize(w)
 
     # Keep n neighbours
     logging.info(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Calculating distances...")
-    neighbordistances = _sparse_csr_fast_knn(csr_matrix(0.5 - w), n_neighbors)
+    neighbordistances = _sparse_csr_fast_knn(csr_matrix(w - 0.5), n_neighbors)
 
     # TODO: use _compute_connectivities_umap?
     logging.info(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Calculating connectivities...")
