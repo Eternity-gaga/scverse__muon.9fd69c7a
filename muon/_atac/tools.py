@@ -167,12 +167,9 @@ def add_peak_annotation(
         return pa_long
 
 
-def add_peak_annotation_gene_names(
-    data: Union[AnnData, MuData],
-    gene_names: Optional[pd.DataFrame] = None,
-    join_on: str = None,
-    return_annotation: bool = False,
-):
+def add_peak_annotation_gene_names(data: Union[AnnData, MuData], gene_names:
+    Optional[pd.DataFrame]=None, join_on: str=None, return_annotation: bool
+    =False):
     """
     Add gene names to peak annotation table in .uns["atac"]["peak_annotation"]
 
@@ -192,61 +189,48 @@ def add_peak_annotation_gene_names(
         adata = data
     elif isinstance(data, MuData) and "atac" in data.mod:
         adata = data.mod["atac"]
-
-        if gene_names is None:
-            if "rna" in data.mod:
-                gene_names = data.mod["rna"].var
-            else:
-                raise ValueError(
-                    "There is no .mod['rna'] modality. Provide `gene_names` as a pd.DataFrame."
-                )
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
     if "atac" not in adata.uns or "peak_annotation" not in adata.uns["atac"]:
         raise KeyError(
-            "There is no peak annotation yet. Run muon.atac.tl.add_peak_annotation first."
+            "There is no peak annotation yet. Run muon.atac.pp.add_peak_annotation first."
         )
 
-    ann = adata.uns["atac"]["peak_annotation"]
+    if gene_names is None:
+        # Try to get gene names from RNA modality if available
+        if isinstance(data, MuData) and "rna" in data.mod:
+            gene_names = data.mod["rna"].var.copy()
+        else:
+            raise ValueError("Gene names DataFrame must be provided")
 
+    annotation = adata.uns["atac"]["peak_annotation"].copy()
+
+    # Determine join column if not provided
     if join_on is None:
-        join_on = "gene_ids"
-
-    # Extract a table with gene IDs and gene names only
-    gene_id_name = (
-        gene_names.loc[:, [join_on]]
-        .rename_axis("gene_name")
-        .reset_index(drop=False)
-        .set_index(join_on)
-    )
-
-    # Add gene names to the peak annotation table, then reset the index on gene IDs.
-    # If join_on == "gene_name", rename "gene" -> "gene_name" to stay unambiguous.
-
-    # Check whether the annotation index is not gene IDs
-    if len(np.intersect1d(ann.index.values, gene_id_name.index.values)) == 0:
-        # Check whether the annotation index is gene name already
-        if len(np.intersect1d(ann.index.values, gene_names.index.values)) != 0:
+        if "gene_ids" in gene_names.columns:
+            join_on = "gene_ids"
+        elif "gene_name" in gene_names.columns:
             join_on = "gene_name"
-            ann.index.names = ["gene_name"]
-            adata.uns["atac"]["peak_annotation"] = ann
+        else:
+            raise ValueError(
+                "Could not determine column to join on. Please specify join_on parameter."
+            )
 
-        if return_annotation:
-            return ann
-        return
+    # Join gene names with peak annotation
+    gene_names = gene_names.reset_index()
+    annotation = annotation.reset_index().merge(
+        gene_names[[join_on, "index"]],
+        left_on="gene",
+        right_on=join_on,
+        how="left"
+    ).set_index("gene")
 
-    ann = ann.join(gene_id_name).rename_axis(join_on).reset_index(drop=False)
-
-    # Use empty strings for intergenic peaks when there is no gene
-    ann.loc[ann.gene_name.isnull(), "gene_name"] = ""
-
-    # Finally, set the index to gene name
-    ann = ann.set_index("gene_name")
-    adata.uns["atac"]["peak_annotation"] = ann
+    # Update the annotation in the object
+    adata.uns["atac"]["peak_annotation"] = annotation
 
     if return_annotation:
-        return ann
+        return annotation
 
 
 # Gene names for peaks
