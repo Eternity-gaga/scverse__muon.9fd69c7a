@@ -278,6 +278,8 @@ def tss_enrichment(
     ax = ax or plt.gca()
 
     if color is not None:
+        _tss_enrichment_single(data, ax)
+    else:
         if isinstance(color, str):
             color = [color]
 
@@ -286,8 +288,6 @@ def tss_enrichment(
         for name, group in groups:
             ad = data[group.index]
             _tss_enrichment_single(ad, ax, label=name)
-    else:
-        _tss_enrichment_single(data, ax)
 
     # TODO Not sure how to best deal with plot returning/showing
     ax.set_title(title)
