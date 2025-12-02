@@ -656,40 +656,6 @@ def locate_fragments(data: Union[AnnData, MuData], fragments: str, return_fragme
             If return the Tabix connection the fragments file. False by default.
     """
     frag = None
-    try:
-        if isinstance(data, AnnData):
-            adata = data
-        elif isinstance(data, MuData) and "atac" in data.mod:
-            adata = data.mod["atac"]
-        else:
-            raise TypeError("Expected AnnData or MuData object with 'atac' modality")
-
-        try:
-            import pysam
-        except ImportError:
-            raise ImportError(
-                "pysam is not available. It is required to work with the fragments file. \
-                Install pysam from PyPI (`pip install pysam`) \
-                or from GitHub (`pip install git+https://github.com/pysam-developers/pysam`)"
-            )
-
-        # Here we make sure we can create a connection to the fragments file
-        frag = pysam.TabixFile(fragments, parser=pysam.asBed())
-
-        if "files" not in adata.uns:
-            adata.uns["files"] = dict()
-        adata.uns["files"]["fragments"] = fragments
-
-        if return_fragments:
-            return frag
-
-    except Exception as e:
-        print(e)
-
-    finally:
-        if frag is not None and not return_fragments:
-            # The connection has to be closed
-            frag.close()
 
 
 def initialise_default_files(data: Union[AnnData, MuData], path: Union[str, Path]):
