@@ -313,22 +313,6 @@ def add_genes_peaks_groups(
     peaks_genes = annotation.reset_index(drop=False).loc[:, ["peak", *columns]].set_index("peak")
 
     adata.uns["rank_genes_groups"]["genes"] = {}
-    for i in adata.uns["rank_genes_groups"]["names"].dtype.names:
-        ann_ordered = (
-            pd.DataFrame(adata.uns["rank_genes_groups"]["names"][i])
-            .rename({0: "peak"}, axis=1)
-            .join(peaks_genes, on="peak", how="inner", sort=False)
-            .groupby("peak", sort=False)
-            .agg(", ".join)
-        )
-        genes = ann_ordered[index_name].values
-        adata.uns["rank_genes_groups"]["genes"][i] = genes
-        if add_peak_type:
-            peak_types = ann_ordered.peak_type.values
-            adata.uns["rank_genes_groups"]["peak_type"][i] = peak_types
-        if add_distance:
-            peak_distances = ann_ordered.distance.values
-            adata.uns["rank_genes_groups"]["distance"][i] = peak_distances
 
     # Convert to rec.array to match 'names', 'scores', and 'pvals'
     adata.uns["rank_genes_groups"]["genes"] = pd.DataFrame(
