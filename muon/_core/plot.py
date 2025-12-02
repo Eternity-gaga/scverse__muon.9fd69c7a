@@ -343,22 +343,6 @@ def histogram(
             adata = data
             keys_in_mod = {"adata": [key in adata.var_names for key in keys]}
 
-        for m, m_bool in keys_in_mod.items():
-            if isinstance(data, MuData):
-                adata = data.mod[m]
-            if np.sum(m_bool) > 0:
-                # Some keys in this modality
-                mod_keys = np.array(keys)[keys_in_mod[m]]
-
-                if adata.raw is not None:
-                    x = adata.raw[:, mod_keys].X
-                else:
-                    x = adata[:, mod_keys].X
-
-                x = x.toarray() if issparse(x) else x
-                x_df = pd.DataFrame(x, index=adata.obs_names, columns=mod_keys)
-                df = pd.concat([df, x_df], axis=1)
-
     # Handle sns.distplot deprecation and sns.histplot addition
     hist = sns.histplot if hasattr(sns, "histplot") else sns.distplot
 
