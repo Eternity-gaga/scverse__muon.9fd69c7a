@@ -1067,14 +1067,6 @@ def _calculate_tss_score(data: AnnData, flank_size: int = 100, center_size: int 
     """
     region_size = data.X.shape[1]
 
-    if center_size > region_size:
-        raise ValueError(
-            f"`center_size` ({center_size}) must smaller than the piled up region ({region_size})."
-        )
-
-    if center_size % 2 == 0:
-        raise ValueError(f"`center_size` must be an uneven number, but is {center_size}.")
-
     # Calculate flank means
     flanks = np.hstack((data.X[:, :flank_size], data.X[:, -flank_size:]))
     flank_means = flanks.mean(axis=1)
