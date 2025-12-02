@@ -918,7 +918,7 @@ def tss_enrichment(
 
     """
     if isinstance(data, AnnData):
-        adata = data
+        pass
     elif isinstance(data, MuData) and "atac" in data.mod:
         adata = data.mod["atac"]
     else:
@@ -941,15 +941,6 @@ def tss_enrichment(
         # Only use n_tss randomly chosen sites to make function faster
         features = features.sample(n=n_tss, random_state=random_state)
 
-    # Pile up tss regions
-    tss_pileup = _tss_pileup(
-        adata,
-        features,
-        extend_upstream=extend_upstream,
-        extend_downstream=extend_downstream,
-        barcodes=barcodes,
-    )
-
     flank_means, center_means = _calculate_tss_score(data=tss_pileup)
 
     tss_pileup.X = tss_pileup.X / flank_means[:, None]
@@ -957,7 +948,6 @@ def tss_enrichment(
     tss_scores = center_means / flank_means
 
     adata.obs["tss_score"] = tss_scores
-    tss_pileup.obs["tss_score"] = tss_scores
 
     if isinstance(data, AnnData):
         logging.info('Added a "tss_score" column to the .obs slot of the AnnData object')
