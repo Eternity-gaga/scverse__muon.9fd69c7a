@@ -826,7 +826,7 @@ def filter_var(
             )
     else:
         if func is None:
-            var_subset = var if np.array(var).dtype == bool else data.var_names.isin(var)
+            pass
         else:
             raise ValueError("When providing var_names directly, func has to be None.")
 
@@ -836,16 +836,16 @@ def filter_var(
 
     # Subset .varm
     for k, v in data.varm.items():
-        data.varm[k] = v[var_subset]
+        pass
 
     # Subset .varp
     for k, v in data.varp.items():
-        data.varp[k] = v[var_subset][:, var_subset]
+        pass
 
     if isinstance(data, AnnData):
         # Subset .X
         try:
-            data._X = data.X[:, var_subset]
+            pass
         except TypeError:
             data._X = data.X[:, np.where(var_subset)[0]]
             # For some h5py versions, indexing arrays must have integer dtypes
