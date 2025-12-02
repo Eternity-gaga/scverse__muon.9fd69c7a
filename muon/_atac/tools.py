@@ -418,29 +418,49 @@ def _parse_motif_matrices(
     return {"motifs": [os.path.basename(f).rstrip(".pfm") for f in files], "matrices": matrices}
 
 
-def _prepare_motif_scanner(
-    matrices=None, background: Union[int, Iterable] = 4, pvalue: float = 0.0001, max_hits: int = 10
-):
+def _prepare_motif_scanner(matrices=None, background: Union[int, Iterable]=
+    4, pvalue: float=0.0001, max_hits: int=10):
+    """Prepare a MOODS scanner for motif scanning.
+    
+    Parameters
+    ----------
+    matrices
+        List of motif matrices (log-odds matrices)
+    background
+        Background nucleotide frequencies (either as integer for uniform distribution
+        or iterable of specific frequencies)
+    pvalue
+        P-value threshold for motif hits
+    max_hits
+        Maximum number of hits to return per sequence
+    
+    Returns
+    -------
+    MOODS scanner object configured with the given parameters
+    """
     try:
         import MOODS.tools
         import MOODS.scan
     except ImportError:
         raise ImportError(
-            "MOODS is not available. Install MOODS from PyPI (`pip install MOODS-python`) or from GitHub (`pip install git+https://github.com/jhkorhonen/MOODS`)"
+            "MOODS is not available. Install MOODS from PyPI (`pip install MOODS-python`) "
+            "or from GitHub (`pip install git+https://github.com/jhkorhonen/MOODS`)"
         )
-
-    if matrices is None:
-        motifs_matrices = _parse_motif_matrices(files=None, background=background)
-        matrices = motifs_matrices["matrices"]
 
     if not isinstance(background, Iterable):
         bg = MOODS.tools.flat_bg(background)
     else:
         bg = background
-    thresholds = [MOODS.tools.threshold_from_p(m, bg, pvalue) for m in matrices]
 
-    scanner = MOODS.scan.Scanner(max_hits)
+    # Calculate thresholds for each matrix
+    thresholds = [MOODS.tools.threshold_from_p(matrix, bg, pvalue) for matrix in matrices]
+
+    # Create scanner
+    scanner = MOODS.scan.Scanner(7)  # 7 is the default size of MOODS scanner
     scanner.set_motifs(matrices, bg, thresholds)
+
+    # Set max hits
+    scanner.set_max_hits(max_hits)
 
     return scanner
 
