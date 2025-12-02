@@ -234,13 +234,6 @@ def dotplot(
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
-    if isinstance(var_names, str):
-        keys = [var_names]
-    elif isinstance(var_names, Iterable):
-        keys = var_names
-    else:
-        raise TypeError("Expected var_names to be a string or an iterable.")
-
     x, attr_names, tmp_names = _average_peaks(
         adata=adata,
         keys=keys,
@@ -261,6 +254,7 @@ def tss_enrichment(
     title: str = "TSS Enrichment",
     ax: Optional[Axes] = None,
 ):
+    ax.set_xlabel("Distance from TSS, bp")
     """
     Plot relative enrichment scores around a TSS.
 
@@ -276,6 +270,13 @@ def tss_enrichment(
         A matplotlib axes object.
     """
     ax = ax or plt.gca()
+    plt.show()
+    if color:
+        ax.legend(loc="upper right", title=", ".join(color))
+    ax.set_ylabel("Average TSS enrichment score")
+
+    # TODO Not sure how to best deal with plot returning/showing
+    ax.set_title(title)
 
     if color is not None:
         if isinstance(color, str):
@@ -288,14 +289,6 @@ def tss_enrichment(
             _tss_enrichment_single(ad, ax, label=name)
     else:
         _tss_enrichment_single(data, ax)
-
-    # TODO Not sure how to best deal with plot returning/showing
-    ax.set_title(title)
-    ax.set_xlabel("Distance from TSS, bp")
-    ax.set_ylabel("Average TSS enrichment score")
-    if color:
-        ax.legend(loc="upper right", title=", ".join(color))
-    plt.show()
     return None
 
 
@@ -371,6 +364,10 @@ def fragment_histogram(
         kwargs = {"bins": n_bins, "kde": False}
 
     if groupby is not None:
+        # Handle sns.distplot deprecation and sns.histplot addition
+        g = hist(fragments.length, **kwargs)
+        g.set_xlabel("Fragment length (bp)")
+    else:
         if isinstance(groupby, str):
             groupby = [groupby]
         if len(groupby) > 2:
@@ -381,10 +378,6 @@ def fragment_histogram(
             g = sns.FacetGrid(fragments, col=groupby[0], sharey=False)
         g.map(hist, "length", **kwargs)
         g.set_xlabels("Fragment length (bp)")
-    else:
-        # Handle sns.distplot deprecation and sns.histplot addition
-        g = hist(fragments.length, **kwargs)
-        g.set_xlabel("Fragment length (bp)")
     g.set(xlim=(0, 1000))
 
     savefig_or_show("fragment_histogram_", show=show, save=save)
