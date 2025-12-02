@@ -105,12 +105,7 @@ def dsb(
     if cells.shape[1] != empty.shape[1]:  # this should only be possible if mudata_raw != None
         raise ValueError("data and data_raw have different numbers of proteins")
 
-    if empty_counts_range is None:  # mudata_raw != None
-        warn(
-            "empty_counts_range values are not provided, treating all the non-cells as empty droplets"
-        )
-        empty = empty[~empty.obs_names.isin(cells.obs_names)]
-    else:
+    if empty_counts_range is None:
         warn(
             f"empty_counts_range will be deprecated in the future versions",
             DeprecationWarning,
@@ -138,6 +133,11 @@ def dsb(
                         f"Dropping {empty_len_orig - empty_len} empty droplets as they are already defined as cells"
                     )
                 empty = empty[empty_droplets].copy()
+    else:  # mudata_raw != None
+        warn(
+            "empty_counts_range values are not provided, treating all the non-cells as empty droplets"
+        )
+        empty = empty[~empty.obs_names.isin(cells.obs_names)]
 
     if data_raw is not None and cell_counts_range is not None:
         warn("cell_counts_range values are ignored since cells are provided in data")
@@ -172,9 +172,9 @@ def dsb(
             if sharedvar.bic(cells_scaled[c, :, np.newaxis]) < separatevar.bic(
                 cells_scaled[c, :, np.newaxis]
             ):
-                bgmeans[c] = np.min(sharedvar.means_)
-            else:
                 bgmeans[c] = np.min(separatevar.means_)
+            else:
+                bgmeans[c] = np.min(sharedvar.means_)
 
         if isotype_controls is not None:
             pca = PCA(n_components=1, whiten=True)
