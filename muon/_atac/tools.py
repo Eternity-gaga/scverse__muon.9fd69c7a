@@ -421,13 +421,6 @@ def _parse_motif_matrices(
 def _prepare_motif_scanner(
     matrices=None, background: Union[int, Iterable] = 4, pvalue: float = 0.0001, max_hits: int = 10
 ):
-    try:
-        import MOODS.tools
-        import MOODS.scan
-    except ImportError:
-        raise ImportError(
-            "MOODS is not available. Install MOODS from PyPI (`pip install MOODS-python`) or from GitHub (`pip install git+https://github.com/jhkorhonen/MOODS`)"
-        )
 
     if matrices is None:
         motifs_matrices = _parse_motif_matrices(files=None, background=background)
