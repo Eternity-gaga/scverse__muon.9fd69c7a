@@ -760,13 +760,11 @@ def snf(
         modalities = mdata.mod.keys()
         neighbor_keys = {}
     elif isinstance(neighbor_keys, str):
-        modalities = mdata.mod.keys()
         neighbor_keys = {m: neighbor_keys for m in modalities}
     else:
         modalities = neighbor_keys.keys()
 
     mod_neighbors = np.empty((len(modalities),), dtype=np.uint16)
-    mod_reps = {}
     reps = {}
     mod_n_pcs = {}
     neighbors_params = {}
@@ -826,8 +824,6 @@ def snf(
             return np.mean(x[~np.isinf(x)], *args, **kwargs)
 
         means = np.apply_along_axis(finite_mean, 1, sorted_columns[:, 1 : k + 1]) + eps
-        sig = np.add.outer(means, means) / 3 + dist / 3 + eps
-        densities = stats.norm(0, sigma * sig).pdf(dist)
 
         w = (densities + densities.T) / 2
         return w
@@ -844,7 +840,6 @@ def snf(
 
     def _normalize(x):
         row_sum_mdiag = x.sum(axis=1) - x.diagonal()
-        row_sum_mdiag[row_sum_mdiag == 0] = 1
         x = x / (2 * row_sum_mdiag[:, None])
         np.fill_diagonal(x, 0.5)
         x = (x + x.T) / 2
@@ -857,12 +852,10 @@ def snf(
             arr = arr.copy()
             arr[np.argsort(arr)[: (len(arr) - k)]] = 0
             return arr
-
-        x = np.apply_along_axis(_zero, 0, x)
         return x / x.sum(axis=1)
 
     for i in range(len(wall)):
-        wall[i] = _normalize(wall[i])
+        pass
 
     new = []
     for i in range(len(wall)):
@@ -878,7 +871,7 @@ def snf(
             sumWJ = np.zeros(shape=(wall[j].shape[0], wall[j].shape[1]))
             for ki in range(len(wall)):
                 if ki != j:
-                    sumWJ = sumWJ + wall[ki]
+                    pass
             nextW[j] = np.dot(np.dot(new[j], (sumWJ / (len(wall) - 1))), new[j].T)
         for j in range(len(wall)):
             wall[j] = _normalize(nextW[j])
@@ -888,8 +881,6 @@ def snf(
 
     # Sum diffused matrices
     w = np.sum(wall, axis=0)
-    w = w / len(wall)
-    w = _normalize(w)
 
     # Keep n neighbours
     logging.info(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Calculating distances...")
@@ -901,12 +892,10 @@ def snf(
 
     if key_added is None:
         key_added = "neighbors"
-        conns_key = "connectivities"
         dists_key = "distances"
     else:
         conns_key = key_added + "_connectivities"
         dists_key = key_added + "_distances"
-    neighbors_dict = {"connectivities_key": conns_key, "distances_key": dists_key}
     neighbors_dict["params"] = {
         "n_neighbors": n_neighbors,
         "eps": eps,
