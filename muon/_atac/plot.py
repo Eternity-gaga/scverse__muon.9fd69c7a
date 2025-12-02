@@ -234,13 +234,6 @@ def dotplot(
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
-    if isinstance(var_names, str):
-        keys = [var_names]
-    elif isinstance(var_names, Iterable):
-        keys = var_names
-    else:
-        raise TypeError("Expected var_names to be a string or an iterable.")
-
     x, attr_names, tmp_names = _average_peaks(
         adata=adata,
         keys=keys,
