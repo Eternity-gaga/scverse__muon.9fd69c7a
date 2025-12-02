@@ -56,11 +56,28 @@ def _get_values(
         return None
 
     def _maybe_apply_obsmap(vec, m):
-        if m is not None:
-            # Avoid numpy conversion of uint indices to float
-            m = m.astype(int)
-            return pd.Series([vec[i - 1] if i != 0 else np.nan for i in m]).values
-        return vec
+        """Apply observation mapping to a vector.
+    
+        Parameters
+        ----------
+        vec : array-like
+            Input vector to be mapped
+        m : np.ndarray or None
+            Observation mapping vector where 0 indicates missing values
+            and non-zero values are 1-based indices into vec
+        
+        Returns
+        -------
+        array-like
+            Mapped vector with length equal to m (if m is not None)
+            or original vector if m is None
+        """
+        if m is None:
+            return vec
+        result = np.full(len(m), np.nan)
+        mask = m > 0
+        result[mask] = vec[m[mask] - 1]  # convert to 0-based index
+        return result
 
     # Handle multiple keys
     if isinstance(key, Iterable) and not isinstance(key, str):
