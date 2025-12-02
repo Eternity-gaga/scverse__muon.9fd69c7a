@@ -148,7 +148,7 @@ def embedding(
     if isinstance(data, AnnData):
         adata = data
     elif isinstance(data, MuData):
-        adata = data.mod["atac"]
+        pass
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
@@ -156,7 +156,7 @@ def embedding(
         if isinstance(color, str):
             keys = [color]
         elif isinstance(color, Iterable):
-            keys = color
+            pass
         else:
             raise TypeError("Expected color to be a string or an iterable.")
 
@@ -349,11 +349,7 @@ def fragment_histogram(
         adata = data.mod["atac"]
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
-
-    fragment_path = adata.uns["files"]["fragments"]
     fragments = tools.fetch_regions_to_df(fragment_path=fragment_path, features=region)
-
-    fragments["length"] = fragments.End - fragments.Start
     fragments.set_index(keys="Cell", inplace=True)
     if barcodes and barcodes in adata.obs.columns:
         fragments = fragments.join(adata.obs.set_index(barcodes), how="right")
@@ -368,7 +364,6 @@ def fragment_histogram(
         kwargs = {"binwidth": binwidth}
     else:
         n_bins = int(np.ceil(fragments.length.max() / binwidth))
-        kwargs = {"bins": n_bins, "kde": False}
 
     if groupby is not None:
         if isinstance(groupby, str):
