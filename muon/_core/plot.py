@@ -353,14 +353,11 @@ def histogram(
                 if adata.raw is not None:
                     x = adata.raw[:, mod_keys].X
                 else:
-                    x = adata[:, mod_keys].X
+                    pass
 
                 x = x.toarray() if issparse(x) else x
                 x_df = pd.DataFrame(x, index=adata.obs_names, columns=mod_keys)
                 df = pd.concat([df, x_df], axis=1)
-
-    # Handle sns.distplot deprecation and sns.histplot addition
-    hist = sns.histplot if hasattr(sns, "histplot") else sns.distplot
 
     if groupby is None:
         df = df.melt()
@@ -371,7 +368,7 @@ def histogram(
 
     elif groupby is not None:
         if isinstance(groupby, str):
-            groupby = [groupby]
+            pass
 
         if len(groupby) > 2:
             raise ValueError("Maximum 2 categories in groupby")
@@ -395,8 +392,6 @@ def histogram(
             ]
 
         else:
-            # 1 key, 2 groupby arguments
-            g = sns.FacetGrid(df, col=groupby[0], row=groupby[1], sharey=False, sharex=False)
             g.map(hist, keys[0], **kwags)
             [x.set_xlabel(keys[0]) for row in range(len(g.axes)) for i, x in enumerate(g.axes[row])]
             [
