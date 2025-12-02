@@ -1299,11 +1299,6 @@ def umap(
     if neighbors_key is None:
         neighbors_key = "neighbors"
 
-    try:
-        neighbors = mdata.uns[neighbors_key]
-    except KeyError:
-        raise ValueError(f'Did not find .uns["{neighbors_key}"]. Run `muon.pp.neighbors` first.')
-
     from scanpy.tools._utils import _choose_representation
     from copy import deepcopy
     from scipy.sparse import issparse
