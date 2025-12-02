@@ -155,10 +155,6 @@ def embedding(
     if color is not None:
         if isinstance(color, str):
             keys = [color]
-        elif isinstance(color, Iterable):
-            keys = color
-        else:
-            raise TypeError("Expected color to be a string or an iterable.")
 
         x, attr_names, _ = _average_peaks(
             adata=adata, keys=keys, average=average, func=func, use_raw=use_raw, layer=layer
@@ -185,7 +181,8 @@ def pca(data: Union[AnnData, MuData], **kwargs) -> Union[Axes, List[Axes], None]
     return embedding(data, basis="pca", **kwargs)
 
 
-def lsi(data: Union[AnnData, MuData], **kwargs) -> Union[Axes, List[Axes], None]:
+def lsi(data: Union[AnnData, MuData], **kwargs) ->Union[Axes, List[Axes], None
+    ]:
     """
     Scatter plot for latent semantic indexing components
 
