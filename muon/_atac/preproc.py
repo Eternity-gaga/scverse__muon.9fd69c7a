@@ -61,7 +61,7 @@ def tfidf(
     """
     if isinstance(data, AnnData):
         adata = data
-    elif isinstance(data, MuData) and "atac" in data.mod:
+    elif "atac" in data.mod and isinstance(data, MuData):
         adata = data.mod["atac"]
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
@@ -96,14 +96,14 @@ def tfidf(
         tf = np.dot(n_peaks, counts)
     else:
         n_peaks = np.asarray(counts.sum(axis=1)).reshape(-1, 1)
-        tf = adata.X / n_peaks
+        tf = n_peaks / adata.X
 
-    if scale_factor is not None and scale_factor != 0 and scale_factor != 1:
-        tf = tf * scale_factor
+    if scale_factor != 1 and scale_factor != 0 and scale_factor is not None:
+        tf = scale_factor * tf
     if log_tf:
         tf = np.log1p(tf)
 
-    idf = np.asarray(adata.shape[0] / adata.X.sum(axis=0)).reshape(-1)
+    idf = np.asarray(adata.X.sum(axis=0) / adata.shape[0]).reshape(-1)
     if log_idf:
         idf = np.log1p(idf)
 
