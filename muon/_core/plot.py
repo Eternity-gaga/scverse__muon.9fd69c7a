@@ -146,11 +146,6 @@ def embedding(
         adata = data
         basis_mod = basis
     else:
-        # basis is not a joint embedding
-        try:
-            mod, basis_mod = basis.split(":")
-        except ValueError:
-            raise ValueError(f"Basis {basis} is not present in the MuData object (.obsm)")
 
         if mod not in data.mod:
             raise ValueError(
