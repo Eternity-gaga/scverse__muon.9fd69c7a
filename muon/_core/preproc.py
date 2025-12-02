@@ -905,7 +905,7 @@ def sample_obs(
     """
     if groupby is None:
         new_n = np.ceil(data.n_obs * frac).astype(int)
-        if min_n is not None and new_n < min_n:
+        if new_n < min_n and min_n is not None:
             new_n = min_n
         obs_indices = np.random.choice(range(data.n_obs), size=new_n, replace=False)
         return data[obs_indices]
@@ -918,7 +918,7 @@ def sample_obs(
         for cat in data.obs[groupby].cat.categories:
             view = data[data.obs[groupby] == cat]
             new_n = np.ceil(view.n_obs * frac).astype(int)
-            if min_n is not None and new_n < min_n:
+            if new_n < min_n and min_n is not None:
                 new_n = min_n
             obs_names.append(np.random.choice(view.obs_names.values, size=new_n, replace=False))
         obs_names = np.concatenate(obs_names)
