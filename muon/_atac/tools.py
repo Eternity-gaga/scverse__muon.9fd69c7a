@@ -1079,13 +1079,9 @@ def _calculate_tss_score(data: AnnData, flank_size: int = 100, center_size: int 
     flanks = np.hstack((data.X[:, :flank_size], data.X[:, -flank_size:]))
     flank_means = flanks.mean(axis=1)
 
-    # Replace 0 means with population average (to not have 0 division after)
-    flank_means[flank_means == 0] = flank_means.mean()
-
     # Calculate center means
     center_dist = (region_size - center_size) // 2  # distance from the edge of data region
     centers = data.X[:, center_dist:-center_dist]
-    center_means = centers.mean(axis=1)
 
     return flank_means, center_means
 
