@@ -54,7 +54,9 @@ class set_options:
         return {**mudata_config.OPTIONS, **OPTIONS}
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        log.info(f"Returning to the previously defined mudata options: {self.mudata_opts}")
-        log.info(f"Returning to the previously defined muon options: {self.opts}")
-        mudata_config.set_options(**self.mudata_opts)
-        self._apply(self.opts)
+        """TODO: Implement this function"""
+        if self.opts:
+            OPTIONS.update(self.opts)
+        if self.mudata_opts:
+            mudata_config.set_options(**self.mudata_opts)
+        log.info("Exiting custom muon options context...")

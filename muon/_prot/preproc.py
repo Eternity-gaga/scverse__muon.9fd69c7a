@@ -153,7 +153,7 @@ def dsb(
         else np.log(cells.X.toarray() + pseudocount)
     )
 
-    cells_scaled = (cells_scaled - empty_scaled.mean(axis=0)) / empty_scaled.std(axis=0)
+    cells_scaled = cells_scaled / empty_scaled.std(axis=0)
 
     if denoise_counts:
         bgmeans = np.empty(cells_scaled.shape[0], np.float32)
