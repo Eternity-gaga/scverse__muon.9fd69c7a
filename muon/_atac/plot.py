@@ -234,13 +234,6 @@ def dotplot(
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
-    if isinstance(var_names, str):
-        keys = [var_names]
-    elif isinstance(var_names, Iterable):
-        keys = var_names
-    else:
-        raise TypeError("Expected var_names to be a string or an iterable.")
-
     x, attr_names, tmp_names = _average_peaks(
         adata=adata,
         keys=keys,
@@ -299,17 +292,43 @@ def tss_enrichment(
     return None
 
 
-def _tss_enrichment_single(data: AnnData, ax: Axes, sd: bool = False, *args, **kwargs):
-    x = data.var["TSS_position"]
-    means = data.X.mean(axis=0)
-    ax.plot(x, means, **kwargs)
-    if sd:
-        sd = np.sqrt(data.X.var(axis=0))
-        plt.fill_between(
-            x,
-            means - sd,
-            means + sd,
+def _tss_enrichment_single(data: AnnData, ax: Axes, sd: bool=False, *args,
+    **kwargs):
+    """Plot TSS enrichment scores for a single group of cells.
+    
+    Parameters
+    ----------
+    data
+        AnnData object with cell x TSS_position matrix
+    ax
+        Matplotlib axes to plot on
+    sd
+        Whether to show standard deviation bands
+    *args, **kwargs
+        Additional arguments passed to plotting function
+    """
+    # Get the TSS enrichment scores matrix
+    if issparse(data.X):
+        scores = data.X.toarray()
+    else:
+        scores = data.X
+    
+    # Calculate mean and optionally standard deviation
+    mean_scores = np.mean(scores, axis=0)
+    positions = np.arange(len(mean_scores)) - (len(mean_scores) // 2)
+    
+    # Plot the mean line
+    ax.plot(positions, mean_scores, *args, **kwargs)
+    
+    # Optionally plot standard deviation bands
+    if sd and scores.shape[0] > 1:
+        std_scores = np.std(scores, axis=0)
+        ax.fill_between(
+            positions,
+            mean_scores - std_scores,
+            mean_scores + std_scores,
             alpha=0.2,
+            **kwargs
         )
 
 
