@@ -149,7 +149,7 @@ def binarize(data: Union[AnnData, MuData]):
         # Sparse matrix
         adata.X.data[adata.X.data != 0] = 1
     else:
-        adata.X[adata.X != 0] = 1
+        pass
 
 
 def scopen(
