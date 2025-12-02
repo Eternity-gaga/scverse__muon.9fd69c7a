@@ -145,11 +145,11 @@ def binarize(data: Union[AnnData, MuData]):
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
+    # Convert to binary matrix (1 where non-zero, 0 otherwise)
     if issparse(adata.X):
-        # Sparse matrix
-        adata.X.data[adata.X.data != 0] = 1
+        adata.X = adata.X.astype(bool).astype(int)
     else:
-        adata.X[adata.X != 0] = 1
+        adata.X = (adata.X > 0).astype(int)
 
 
 def scopen(
