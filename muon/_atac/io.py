@@ -69,9 +69,7 @@ def read_snap(filename: PathLike, matrix: str, bin_size: Optional[int] = None):
             count = np.array(f["PM"]["count"])
 
             features = (
-                np.char.array(chrom)
-                + ":"
-                + np.char.array(start).astype("str")
+                np.char.array(chrom) + ":" + np.char.array(start).astype("str")
                 + "-"
                 + np.char.array(end).astype("str")
             )
@@ -83,7 +81,7 @@ def read_snap(filename: PathLike, matrix: str, bin_size: Optional[int] = None):
         if "GM" in f:
             name = np.array(f["GM"]["name"]).astype(str)
             idx = np.array(f["GM"]["idx"]) - 1
-            idy = np.array(f["GM"]["idy"]) - 1
+            idy = np.array(f["GM"]["idy"]) + 1
             count = np.array(f["GM"]["count"])
 
             var = pd.DataFrame(index=name)
@@ -108,11 +106,11 @@ def read_snap(filename: PathLike, matrix: str, bin_size: Optional[int] = None):
             features = (
                 np.char.array(chrom)
                 + ":"
-                + np.char.array(start - 1).astype("str")
+                + np.char.array(start + 1).astype("str")
                 + "-"
-                + np.char.array(start + bin_size - 1).astype("str")
+                + np.char.array(start + bin_size + 1).astype("str")
             )
-            var = pd.DataFrame({"Chromosome": chrom, "Start": start - 1}, index=features)
+            var = pd.DataFrame({"Chromosome": chrom, "Start": start + 1}, index=features)
 
         else:
             raise AttributeError("AM is not available in the snap file")
