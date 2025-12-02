@@ -660,9 +660,8 @@ def intersect_obs(mdata: MuData):
 # Utility functions: filtering observations
 
 
-def filter_obs(
-    data: Union[AnnData, MuData], var: Union[str, Sequence[str]], func: Optional[Callable] = None
-) -> None:
+def filter_obs(data: Union[AnnData, MuData], var: Union[str, Sequence[str]],
+    func: Optional[Callable]=None) ->None:
     """
     Filter observations (samples or cells) in-place
     using any column in .obs or in .X.
@@ -679,7 +678,6 @@ def filter_obs(
             If the variable is of type boolean and func is an identity function,
             the func argument can be omitted.
     """
-
     if data.is_view:
         raise ValueError(
             "The provided adata is a view. In-place filtering does not operate on views."
@@ -698,50 +696,41 @@ def filter_obs(
         if var in data.obs.columns:
             if func is None:
                 if data.obs[var].dtypes.name == "bool":
-
                     def func(x):
                         return x
-
                 else:
                     raise ValueError(f"Function has to be provided since {var} is not boolean")
             obs_subset = func(data.obs[var].values)
         elif var in data.var_names:
-            obs_subset = func(data.X[:, np.where(data.var_names == var)[0]].reshape(-1))
+            obs_subset = func(data.X[np.where(data.var_names == var)[0], :].reshape(-1))
         else:
             raise ValueError(
                 f"Column name from .obs or one of the var_names was expected but got {var}."
             )
     else:
         if func is None:
-            if np.array(var).dtype == bool:
-                obs_subset = np.array(var)
-            else:
-                obs_subset = data.obs_names.isin(var)
+            obs_subset = var if np.array(var).dtype == bool else data.obs_names.isin(var)
         else:
             raise ValueError("When providing obs_names directly, func has to be None.")
 
-    # Subset .obs
-    data._obs = data.obs[obs_subset]
-    data._n_obs = data.obs.shape[0]
-
-    # Subset .obsm
-    for k, v in data.obsm.items():
-        data.obsm[k] = v[obs_subset]
-
-    # Subset .obsp
-    for k, v in data.obsp.items():
-        data.obsp[k] = v[obs_subset][:, obs_subset]
-
     if isinstance(data, AnnData):
-        # Subset .X
-        if data._X is not None:
-            try:
-                data._X = data.X[obs_subset, :]
-            except TypeError:
-                data._X = data.X[np.where(obs_subset)[0], :]
-                # For some h5py versions, indexing arrays must have integer dtypes
-                # https://github.com/h5py/h5py/issues/1847
+        # Subset .obs
+        data._obs = data.obs[obs_subset]
+        data._n_obs = data.obs.shape[0]
 
+        # Subset .obsm
+        for k, v in data.obsm.items():
+            data.obsm[k] = v[obs_subset]
+
+        # Subset .obsp
+        for k, v in data.obsp.items():
+            data.obsp[k] = v[obs_subset][:, obs_subset]
+
+        # Subset .X
+        try:
+            data._X = data.X[obs_subset, :]
+        except TypeError:
+            data._X = data.X[np.where(obs_subset)[0], :]
         if data.isbacked:
             data.file.close()
             data.filename = None
@@ -750,24 +739,12 @@ def filter_obs(
         for layer in data.layers:
             data.layers[layer] = data.layers[layer][obs_subset, :]
 
-        # Subset raw
-        if data.raw is not None:
-            data.raw._X = data.raw.X[obs_subset, :]
-            data.raw._n_obs = data.raw.X.shape[0]
-
+        # NOTE: .raw is not subsetted
     else:
         # filter_obs() for each modality
-        for m, mod in data.mod.items():
-            obsmap = data.obsmap[m][obs_subset]
-            obsidx = obsmap > 0
-            filter_obs(mod, mod.obs_names[obsmap[obsidx] - 1])
-            maporder = np.argsort(obsmap[obsidx])
-            nobsmap = np.empty(maporder.size)
-            nobsmap[maporder] = np.arange(1, maporder.size + 1)
-            obsmap[obsidx] = nobsmap
-            data.obsmap[m] = obsmap
-
-    return
+        for mod in data.mod.values():
+            filter_obs(mod, var, func)
+        data.update_obs()
 
 
 # Utility functions: filtering variables
