@@ -843,12 +843,29 @@ def snf(
         wall.append(w)
 
     def _normalize(x):
-        row_sum_mdiag = x.sum(axis=1) - x.diagonal()
-        row_sum_mdiag[row_sum_mdiag == 0] = 1
-        x = x / (2 * row_sum_mdiag[:, None])
-        np.fill_diagonal(x, 0.5)
-        x = (x + x.T) / 2
-        return x
+        """Normalize the input matrix by dividing each row by its sum.
+    
+        Parameters
+        ----------
+        x : numpy.ndarray
+            Input matrix to be normalized
+    
+        Returns
+        -------
+        numpy.ndarray
+            Normalized matrix where each row sums to 1
+        """
+        if issparse(x):
+            # For sparse matrices, use matrix power -1 along axis 1
+            row_sums = np.array(x.sum(axis=1)).flatten()
+            row_sums[row_sums == 0] = 1  # avoid division by zero
+            inv_row_sums = 1 / row_sums
+            return x.multiply(inv_row_sums[:, np.newaxis])
+        else:
+            # For dense matrices
+            row_sums = x.sum(axis=1, keepdims=True)
+            row_sums[row_sums == 0] = 1  # avoid division by zero
+            return x / row_sums
 
     def _dominateset(x, k=20):
         def _zero(arr):
