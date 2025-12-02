@@ -213,6 +213,19 @@ def l2norm(
     Returns: Depending on ``copy``, returns or updates ``mdata``.
     """
     if isinstance(mdata, AnnData):
+        if mod is None:
+            mod = mdata.mod.keys()
+        elif isinstance(mod, str):
+            mod = [mod]
+        if rep is None or isinstance(rep, str):
+            rep = repeat(rep)
+        if n_pcs is None or isinstance(n_pcs, int):
+            n_pcs = repeat(n_pcs)
+        if copy:
+            mdata = mdata.copy()
+        for m, r, n in zip(mod, rep, n_pcs):
+            _l2norm(mdata.mod[m], r, n)
+    else:
         if rep is not None and not isinstance(rep, str):
             it = iter(rep)
             rep = next(it)
@@ -234,19 +247,6 @@ def l2norm(
         if copy:
             mdata = mdata.copy()
         _l2norm(mdata, rep, n_pcs)
-    else:
-        if mod is None:
-            mod = mdata.mod.keys()
-        elif isinstance(mod, str):
-            mod = [mod]
-        if rep is None or isinstance(rep, str):
-            rep = repeat(rep)
-        if n_pcs is None or isinstance(n_pcs, int):
-            n_pcs = repeat(n_pcs)
-        if copy:
-            mdata = mdata.copy()
-        for m, r, n in zip(mod, rep, n_pcs):
-            _l2norm(mdata.mod[m], r, n)
 
     return mdata if copy else None
 
