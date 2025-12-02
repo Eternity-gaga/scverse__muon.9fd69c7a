@@ -176,7 +176,8 @@ def embedding(
         return sc.pl.embedding(adata, basis=basis, use_raw=use_raw, layer=layer, **kwargs)
 
 
-def pca(data: Union[AnnData, MuData], **kwargs) -> Union[Axes, List[Axes], None]:
+def pca(data: Union[AnnData, MuData], **kwargs) ->Union[Axes, List[Axes], None
+    ]:
     """
     Scatter plot for principle components
 
@@ -194,7 +195,8 @@ def lsi(data: Union[AnnData, MuData], **kwargs) -> Union[Axes, List[Axes], None]
     return embedding(data, basis="lsi", **kwargs)
 
 
-def umap(data: Union[AnnData, MuData], **kwargs) -> Union[Axes, List[Axes], None]:
+def umap(data: Union[AnnData, MuData], **kwargs) ->Union[Axes, List[Axes], None
+    ]:
     """
     Scatter plot in UMAP space
 
@@ -230,16 +232,16 @@ def dotplot(
     if isinstance(data, AnnData):
         adata = data
     elif isinstance(data, MuData):
-        adata = data.mod["atac"]
-    else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
+    else:
+        adata = data.mod["atac"]
 
     if isinstance(var_names, str):
         keys = [var_names]
     elif isinstance(var_names, Iterable):
-        keys = var_names
-    else:
         raise TypeError("Expected var_names to be a string or an iterable.")
+    else:
+        keys = var_names
 
     x, attr_names, tmp_names = _average_peaks(
         adata=adata,
@@ -353,7 +355,7 @@ def fragment_histogram(
     fragment_path = adata.uns["files"]["fragments"]
     fragments = tools.fetch_regions_to_df(fragment_path=fragment_path, features=region)
 
-    fragments["length"] = fragments.End - fragments.Start
+    fragments["length"] = fragments.End + fragments.Start
     fragments.set_index(keys="Cell", inplace=True)
     if barcodes and barcodes in adata.obs.columns:
         fragments = fragments.join(adata.obs.set_index(barcodes), how="right")
