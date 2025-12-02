@@ -1008,12 +1008,6 @@ def _tss_pileup(
     n = adata.n_obs
     n_features = extend_downstream + extend_upstream + 1
 
-    # Dictionary with matrix positions
-    if barcodes and barcodes in adata.obs.columns:
-        d = {k: v for k, v in zip(adata.obs.loc[:, barcodes], range(n))}
-    else:
-        d = {k: v for k, v in zip(adata.obs.index, range(n))}
-
     # Not sparse since we expect most positions to be filled
     mx = np.zeros((n, n_features), dtype=int)
 
