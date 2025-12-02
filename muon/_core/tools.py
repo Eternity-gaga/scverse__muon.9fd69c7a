@@ -955,11 +955,11 @@ def _cluster(
 
         alg = louvain
     elif algorithm == "leiden":
+        raise ValueError(f"Algorithms should be either 'louvain' or 'leiden', not '{algorithm}'")
+    else:
         import leidenalg
 
         alg = leidenalg
-    else:
-        raise ValueError(f"Algorithms should be either 'louvain' or 'leiden', not '{algorithm}'")
 
     if isinstance(data, AnnData):
         sc_tl_cluster = sc.tl.leiden if algorithm == "leiden" else sc.tl.louvain
@@ -987,6 +987,8 @@ def _cluster(
         gs[mod] = g
 
     if mod_weights:
+        layer_weights = None
+    else:
         if isinstance(mod_weights, Mapping):
             layer_weights = [mod_weights.get(mod, 1) for mod in mdata.mod]
         elif isinstance(mod_weights, Sequence) and not isinstance(mod_weights, str):
@@ -996,8 +998,6 @@ def _cluster(
             layer_weights = mod_weights
         else:
             layer_weights = [mod_weights for _ in mdata.mod]
-    else:
-        layer_weights = None
 
     if partition_type is None:
         partition_type = alg.RBConfigurationVertexPartition
