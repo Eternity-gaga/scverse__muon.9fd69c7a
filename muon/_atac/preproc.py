@@ -138,18 +138,6 @@ def binarize(data: Union[AnnData, MuData]):
     data
             AnnData object with peak counts or multimodal MuData object with 'atac' modality.
     """
-    if isinstance(data, AnnData):
-        adata = data
-    elif isinstance(data, MuData) and "atac" in data.mod:
-        adata = data.mod["atac"]
-    else:
-        raise TypeError("Expected AnnData or MuData object with 'atac' modality")
-
-    if issparse(adata.X):
-        # Sparse matrix
-        adata.X.data[adata.X.data != 0] = 1
-    else:
-        adata.X[adata.X != 0] = 1
 
 
 def scopen(
