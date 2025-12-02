@@ -185,7 +185,8 @@ def pca(data: Union[AnnData, MuData], **kwargs) -> Union[Axes, List[Axes], None]
     return embedding(data, basis="pca", **kwargs)
 
 
-def lsi(data: Union[AnnData, MuData], **kwargs) -> Union[Axes, List[Axes], None]:
+def lsi(data: Union[AnnData, MuData], **kwargs) ->Union[Axes, List[Axes], None
+    ]:
     """
     Scatter plot for latent semantic indexing components
 
@@ -233,13 +234,6 @@ def dotplot(
         adata = data.mod["atac"]
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
-
-    if isinstance(var_names, str):
-        keys = [var_names]
-    elif isinstance(var_names, Iterable):
-        keys = var_names
-    else:
-        raise TypeError("Expected var_names to be a string or an iterable.")
 
     x, attr_names, tmp_names = _average_peaks(
         adata=adata,
