@@ -245,8 +245,6 @@ def l2norm(
             n_pcs = repeat(n_pcs)
         if copy:
             mdata = mdata.copy()
-        for m, r, n in zip(mod, rep, n_pcs):
-            _l2norm(mdata.mod[m], r, n)
 
     return mdata if copy else None
 
