@@ -250,11 +250,8 @@ def add_peak_annotation_gene_names(
 
 
 # Gene names for peaks
-def add_genes_peaks_groups(
-    data: Union[AnnData, MuData],
-    add_peak_type: bool = False,
-    add_distance: bool = False,
-):
+def add_genes_peaks_groups(data: Union[AnnData, MuData], add_peak_type:
+    bool=False, add_distance: bool=False):
     """
     Add gene names to peaks ranked by clustering group
 
@@ -282,58 +279,50 @@ def add_genes_peaks_groups(
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
-    if "rank_genes_groups" not in adata.uns:
-        raise KeyError(
-            "There is no .uns['rank_genes_groups'] yet. Run sc.tl.rank_genes_groups first."
-        )
-
+    # Check if peak annotation exists
     if "atac" not in adata.uns or "peak_annotation" not in adata.uns["atac"]:
         raise KeyError(
-            "There is no peak annotation yet. Run muon.atac.pp.add_peak_annotation first."
+            "Peak annotation not found. Run muon.atac.tl.add_peak_annotation first."
+        )
+    peak_annotation = adata.uns["atac"]["peak_annotation"]
+
+    # Check if rank_genes_groups has been run
+    if "rank_genes_groups" not in adata.uns:
+        raise KeyError(
+            "rank_genes_groups not found. Run sc.tl.rank_genes_groups first."
         )
 
-    annotation = adata.uns["atac"]["peak_annotation"]
-    if "peak" not in annotation.columns:
-        raise KeyError("Peak annotation has to contain 'peak' column.")
+    # Get ranked peaks data
+    rank_genes_groups = adata.uns["rank_genes_groups"]
+    groups = rank_genes_groups["names"].dtype.names
 
-    # Add gene names
-    index_name = annotation.index.name
-    columns = [index_name]
-    if add_peak_type:
-        if "peak_type" not in annotation.columns:
-            raise KeyError("Peak annotation has to contain 'peak_type' column.")
-        columns.append("peak_type")
-        adata.uns["rank_genes_groups"]["peak_type"] = {}
-    if add_distance:
-        if "distance" not in annotation.columns:
-            raise KeyError("Peak annotation has to contain 'distance' column.")
-        columns.append("distance")
-        adata.uns["rank_genes_groups"]["distance"] = {}
-        annotation.distance = annotation.distance.astype(str)  # in order to join as strings
-    peaks_genes = annotation.reset_index(drop=False).loc[:, ["peak", *columns]].set_index("peak")
-
-    adata.uns["rank_genes_groups"]["genes"] = {}
-    for i in adata.uns["rank_genes_groups"]["names"].dtype.names:
-        ann_ordered = (
-            pd.DataFrame(adata.uns["rank_genes_groups"]["names"][i])
-            .rename({0: "peak"}, axis=1)
-            .join(peaks_genes, on="peak", how="inner", sort=False)
-            .groupby("peak", sort=False)
-            .agg(", ".join)
-        )
-        genes = ann_ordered[index_name].values
-        adata.uns["rank_genes_groups"]["genes"][i] = genes
+    # For each group, add gene annotations to the ranked peaks
+    for group in groups:
+        # Get peak names for this group
+        peak_names = rank_genes_groups["names"][group]
+        
+        # Get annotations for these peaks
+        annotations = peak_annotation[peak_annotation["peak"].isin(peak_names)]
+        
+        # Create a mapping from peak to gene
+        peak_to_gene = annotations.groupby("peak")["gene"].apply(lambda x: ";".join(x.unique()))
+        
+        # Add gene names to the ranked peaks
+        rank_genes_groups["genes"][group] = [peak_to_gene.get(peak, "") for peak in peak_names]
+        
+        # Optionally add peak type
         if add_peak_type:
-            peak_types = ann_ordered.peak_type.values
-            adata.uns["rank_genes_groups"]["peak_type"][i] = peak_types
+            if "peak_type" not in rank_genes_groups:
+                rank_genes_groups["peak_type"] = np.empty_like(rank_genes_groups["names"])
+            peak_to_type = annotations.groupby("peak")["peak_type"].apply(lambda x: ";".join(x.unique()))
+            rank_genes_groups["peak_type"][group] = [peak_to_type.get(peak, "") for peak in peak_names]
+        
+        # Optionally add distance
         if add_distance:
-            peak_distances = ann_ordered.distance.values
-            adata.uns["rank_genes_groups"]["distance"][i] = peak_distances
-
-    # Convert to rec.array to match 'names', 'scores', and 'pvals'
-    adata.uns["rank_genes_groups"]["genes"] = pd.DataFrame(
-        adata.uns["rank_genes_groups"]["genes"]
-    ).to_records(index=False)
+            if "distance" not in rank_genes_groups:
+                rank_genes_groups["distance"] = np.empty_like(rank_genes_groups["names"])
+            peak_to_dist = annotations.groupby("peak")["distance"].apply(lambda x: ";".join(map(str, x.unique())))
+            rank_genes_groups["distance"][group] = [peak_to_dist.get(peak, "") for peak in peak_names]
 
 
 def rank_peaks_groups(
