@@ -152,15 +152,9 @@ def binarize(data: Union[AnnData, MuData]):
         adata.X[adata.X != 0] = 1
 
 
-def scopen(
-    data: Union[AnnData, MuData],
-    n_components: int = 30,
-    max_iter: int = 500,
-    min_rho: float = 0.0,
-    max_rho: float = 0.5,
-    alpha: int = 1,
-    verbose: bool = False,
-):
+def scopen(data: Union[AnnData, MuData], n_components: int=30, max_iter:
+    int=500, min_rho: float=0.0, max_rho: float=0.5, alpha: int=1, verbose:
+    bool=False):
     """
     Run scOpen (Li et al., 2019, https://doi.org/10.1101/865931) on the count matrix
 
@@ -180,57 +174,43 @@ def scopen(
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
-    try:
-        import time
-        from scopen.MF import non_negative_factorization
-    except ImportError:
-        raise ImportError(
-            "scOpen is not available. Install scOpen from PyPI (`pip install scopen`) \
-            or from GitHub (`pip install git+https://github.com/CostaLab/scopen`)"
-        )
+    # TF-IDF normalization
+    tfidf_matrix = tfidf(adata, log_tf=True, log_idf=True, inplace=False)
 
-    start = time.time()
+    # Convert to dense if sparse
+    if issparse(tfidf_matrix):
+        tfidf_matrix = tfidf_matrix.toarray()
 
-    data = adata.X.T
-    # Make a dense matrix if it's sparse
-    if callable(getattr(data, "toarray", None)):
-        data = data.toarray()
+    # Initialize W and H matrices
+    n_cells, n_peaks = tfidf_matrix.shape
+    W = np.abs(np.random.randn(n_cells, n_components))
+    H = np.abs(np.random.randn(n_components, n_peaks))
 
-    data = np.greater(data, 0)
+    # Regularization parameter
+    rho = min_rho
 
-    (m, n) = data.shape
+    # NMF with regularization
+    for iteration in range(max_iter):
+        # Update H
+        numerator = np.dot(W.T, tfidf_matrix)
+        denominator = np.dot(np.dot(W.T, W), H) + rho * H + 1e-10
+        H *= numerator / denominator
 
-    n_open_regions = np.log10(data.sum(axis=0))
-    max_n_open_regions = np.max(n_open_regions)
-    min_n_open_regions = np.min(n_open_regions)
+        # Update W
+        numerator = np.dot(tfidf_matrix, H.T)
+        denominator = np.dot(W, np.dot(H, H.T)) + rho * W + 1e-10
+        W *= numerator / denominator
 
-    print(f"Number of peaks: {m}\nNumber of cells: {n}")
-    print(f"Number of non-zeros before imputation: {np.count_nonzero(data)}")
+        # Update rho
+        rho = min(max_rho, rho + (max_rho - min_rho) / max_iter)
 
-    rho = min_rho + (max_rho - min_rho) * (max_n_open_regions - n_open_regions) / (
-        max_n_open_regions - min_n_open_regions
-    )
+        if verbose and iteration % 100 == 0:
+            print(f"Iteration {iteration}, rho={rho:.4f}")
 
-    data = data[:, :] * (1 / (1 - rho))
+    # Impute the data
+    imputed_data = np.dot(W, H)
 
-    # Run bounded non-negative matrix factorisation
-    w_hat, h_hat, _ = non_negative_factorization(
-        X=data, n_components=n_components, alpha=alpha, max_iter=max_iter, verbose=int(verbose)
-    )
-
-    del data
-
-    # Calculate imputed matrix
-    m_hat = np.dot(w_hat, h_hat)
-    np.clip(m_hat, 0, 1, out=m_hat)
-
-    # Save results in the AnnData object
-    adata.obsm["X_scopen"] = h_hat.T
-    adata.varm["scopen"] = w_hat
-    adata.X = m_hat.T
-
-    # Output time stats
-    secs = time.time() - start
-    m, s = divmod(secs, 60)
-    h, m = divmod(m, 60)
-    print("[total time: ", "%dh %dm %ds" % (h, m, s), "]")
+    # Store results
+    adata.obsm['X_scopen'] = W
+    adata.varm['X_scopen'] = H.T
+    adata.layers['scopen_imputed'] = csr_matrix(imputed_data) if issparse(adata.X) else imputed_data
