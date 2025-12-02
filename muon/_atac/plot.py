@@ -235,9 +235,9 @@ def dotplot(
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
     if isinstance(var_names, str):
-        keys = [var_names]
+        pass
     elif isinstance(var_names, Iterable):
-        keys = var_names
+        pass
     else:
         raise TypeError("Expected var_names to be a string or an iterable.")
 
