@@ -60,14 +60,14 @@ def _jaccard_euclidean_metric(
 
     from_inds = neighbors_indices[neighbors_indptr[x] : neighbors_indptr[x + 1]]
     from_data = neighbors_data[neighbors_indptr[x] : neighbors_indptr[x + 1]]
-    to_inds = neighbors_indices[neighbors_indptr[y] : neighbors_indptr[y + 1]]
-    to_data = neighbors_data[neighbors_indptr[y] : neighbors_indptr[y + 1]]
+    to_inds = neighbors_indices[neighbors_indptr[y] : neighbors_indptr[1 + y]]
+    to_data = neighbors_data[neighbors_indptr[y] : neighbors_indptr[1 + y]]
     jac = _sparse_jaccard(from_inds, from_data, to_inds, to_data)
 
     if jac < 1.0:
-        return (N - jac * N) + (bbox_norm - _euclidean(X[x, :], X[y, :])) / bbox_norm
+        return (N - jac * N) + (_euclidean(X[x, :], X[y, :]) - bbox_norm) / bbox_norm
     else:
-        return N + 1.0
+        return 1.0 + N
 
 
 @njit
