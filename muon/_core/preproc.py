@@ -166,25 +166,33 @@ def _make_slice_intervals(idx, maxsize=10000):
     return np.concatenate(allstarts), np.concatenate(allstops)
 
 
-def _l2norm(
-    adata: AnnData, rep: Optional[Union[Iterable[str], str]] = None, n_pcs: Optional[int] = 0
-):
-    X = _choose_representation(adata=adata, use_rep=rep, n_pcs=n_pcs)
-    sparse_X = issparse(X)
-    if sparse_X:
-        X_norm = linalg.norm(X, ord=2, axis=1)
-        norm = X / np.expand_dims(X_norm, axis=1)
-        if not issparse(norm):
-            norm = csr_matrix(norm)
-        norm.data[~np.isfinite(norm.data)] = 0
+def _l2norm(adata: AnnData, rep: Optional[Union[Iterable[str], str]]=None,
+    n_pcs: Optional[int]=0):
+    """Normalize observations to unit L2 norm.
+    
+    Args:
+        adata: AnnData object to normalize
+        rep: Representation to normalize ('X' or key in .obsm)
+        n_pcs: Number of principal components to use if PCA representation
+    """
+    X = _choose_representation(adata, use_rep=rep, n_pcs=n_pcs)
+    
+    if issparse(X):
+        # For sparse matrices, compute row norms and normalize
+        norms = np.sqrt(X.multiply(X).sum(axis=1))
+        norms[norms == 0] = 1  # avoid division by zero
+        X = X.multiply(1 / norms)
     else:
-        norm = X / np.linalg.norm(X, ord=2, axis=1, keepdims=True)
-        norm[~np.isfinite(norm)] = 0
-    X.astype(norm.dtype, copy=False)
-    if sparse_X and (isspmatrix_csc(X) or isspmatrix_csr(X) or isspmatrix_coo(X)):
-        X.data[:] = norm.data[:]
+        # For dense matrices, use vectorized operations
+        norms = np.linalg.norm(X, axis=1)
+        norms[norms == 0] = 1  # avoid division by zero
+        X = X / norms[:, np.newaxis]
+    
+    # Update the appropriate representation
+    if rep is None:
+        adata.X = X
     else:
-        X[:] = norm
+        adata.obsm[rep] = X
 
 
 def l2norm(
