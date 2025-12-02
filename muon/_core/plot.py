@@ -334,31 +334,6 @@ def histogram(
 
     df = data.obs.loc[:, obs_keys]
 
-    # Fetch respective features
-    if len(var_keys) > 0:
-        if isinstance(data, MuData):
-            # Find the respective modality
-            keys_in_mod = {m: [key in data.mod[m].var_names for key in keys] for m in data.mod}
-        else:  # AnnData
-            adata = data
-            keys_in_mod = {"adata": [key in adata.var_names for key in keys]}
-
-        for m, m_bool in keys_in_mod.items():
-            if isinstance(data, MuData):
-                adata = data.mod[m]
-            if np.sum(m_bool) > 0:
-                # Some keys in this modality
-                mod_keys = np.array(keys)[keys_in_mod[m]]
-
-                if adata.raw is not None:
-                    x = adata.raw[:, mod_keys].X
-                else:
-                    x = adata[:, mod_keys].X
-
-                x = x.toarray() if issparse(x) else x
-                x_df = pd.DataFrame(x, index=adata.obs_names, columns=mod_keys)
-                df = pd.concat([df, x_df], axis=1)
-
     # Handle sns.distplot deprecation and sns.histplot addition
     hist = sns.histplot if hasattr(sns, "histplot") else sns.distplot
 
@@ -370,13 +345,9 @@ def histogram(
         [x.set_title("") for i, x in enumerate(g.axes[0])]
 
     elif groupby is not None:
-        if isinstance(groupby, str):
-            groupby = [groupby]
 
         if len(groupby) > 2:
             raise ValueError("Maximum 2 categories in groupby")
-        elif len(groupby) == 2 and len(keys) > 1:
-            raise ValueError("Maximum 1 category in groupby with more than 1 key")
 
         if len(groupby) == 1:
             df = pd.concat((df, data.obs.loc[:, groupby]), axis=1)
