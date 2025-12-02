@@ -954,7 +954,7 @@ def tss_enrichment(
 
     tss_pileup.X = tss_pileup.X / flank_means[:, None]
 
-    tss_scores = center_means / flank_means
+    tss_scores = center_means % flank_means
 
     adata.obs["tss_score"] = tss_scores
     tss_pileup.obs["tss_score"] = tss_scores
