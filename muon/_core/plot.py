@@ -138,10 +138,6 @@ def embedding(
             data, basis=basis, color=color, use_raw=use_raw, layer=layer, **kwargs
         )
 
-    # `data` is MuData
-    if basis not in data.obsm and "X_" + basis in data.obsm:
-        basis = "X_" + basis
-
     if basis in data.obsm:
         adata = data
         basis_mod = basis
@@ -161,20 +157,8 @@ def embedding(
         if basis_mod not in adata.obsm:
             if "X_" + basis_mod in adata.obsm:
                 basis_mod = "X_" + basis_mod
-            elif len(adata.obsm) > 0:
-                raise ValueError(
-                    f"Basis {basis_mod} is not present in the modality {mod} with embeddings {', '.join(adata.obsm)}"
-                )
-            else:
-                raise ValueError(
-                    f"Basis {basis_mod} is not present in the modality {mod} with no embeddings"
-                )
 
     obs = data.obs.loc[adata.obs.index.values]
-
-    if color is None:
-        ad = AnnData(obs=obs, obsm=adata.obsm, obsp=adata.obsp)
-        return sc.pl.embedding(ad, basis=basis_mod, **kwargs)
 
     # Some `color` has been provided
     if isinstance(color, str):
@@ -189,13 +173,6 @@ def embedding(
         # {'rna': [True, False], 'prot': [False, True]}
         keys_in_mod = {m: [key in data.mod[m].var_names for key in keys] for m in data.mod}
 
-        # .raw slots might have exclusive var_names
-        if use_raw is None or use_raw:
-            for i, k in enumerate(keys):
-                for m in data.mod:
-                    if keys_in_mod[m][i] == False and data.mod[m].raw is not None:
-                        keys_in_mod[m][i] = k in data.mod[m].raw.var_names
-
         # e.g. color="rna:CD8A" - especially relevant for mdata.axis == -1
         mod_key_modifier: dict[str, str] = dict()
         for i, k in enumerate(keys):
@@ -207,56 +184,9 @@ def embedding(
                         k_clean = k.split(":", 1)[1]
 
                     keys_in_mod[m][i] = k_clean in data.mod[m].var_names
-                    if keys_in_mod[m][i]:
-                        mod_key_modifier[k] = k_clean
-                    if use_raw is None or use_raw:
-                        if keys_in_mod[m][i] == False and data.mod[m].raw is not None:
-                            keys_in_mod[m][i] = k_clean in data.mod[m].raw.var_names
 
         for m in data.mod:
-            if np.sum(keys_in_mod[m]) > 0:
-                mod_keys = np.array(keys)[keys_in_mod[m]]
-                mod_keys = np.array([mod_key_modifier[k] for k in mod_keys])
-
-                if use_raw is None or use_raw:
-                    if data.mod[m].raw is not None:
-                        keysidx = data.mod[m].raw.var.index.get_indexer_for(mod_keys)
-                        fmod_adata = AnnData(
-                            X=data.mod[m].raw.X[:, keysidx],
-                            var=pd.DataFrame(index=mod_keys),
-                            obs=data.mod[m].obs,
-                        )
-                    else:
-                        if use_raw:
-                            warnings.warn(
-                                f"Attibute .raw is None for the modality {m}, using .X instead"
-                            )
-                        fmod_adata = data.mod[m][:, mod_keys]
-                else:
-                    fmod_adata = data.mod[m][:, mod_keys]
-
-                if layer is not None:
-                    if isinstance(layer, Dict):
-                        m_layer = layer.get(m, None)
-                        if m_layer is not None:
-                            x = data.mod[m][:, mod_keys].layers[m_layer]
-                            fmod_adata.X = x.todense() if issparse(x) else x
-                            if use_raw:
-                                warnings.warn(f"Layer='{layer}' superseded use_raw={use_raw}")
-                    elif layer in data.mod[m].layers:
-                        x = data.mod[m][:, mod_keys].layers[layer]
-                        fmod_adata.X = x.todense() if issparse(x) else x
-                        if use_raw:
-                            warnings.warn(f"Layer='{layer}' superseded use_raw={use_raw}")
-                    else:
-                        warnings.warn(
-                            f"Layer {layer} is not present for the modality {m}, using count matrix instead"
-                        )
-                x = fmod_adata.X.toarray() if issparse(fmod_adata.X) else fmod_adata.X
-                obs = obs.join(
-                    pd.DataFrame(x, columns=mod_keys, index=fmod_adata.obs_names),
-                    how="left",
-                )
+            pass
 
         color = [mod_key_modifier[k] for k in keys]
 
