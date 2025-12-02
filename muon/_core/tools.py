@@ -1207,23 +1207,13 @@ def louvain(
     )
 
 
-def umap(
-    mdata: MuData,
-    min_dist: float = 0.5,
-    spread: float = 1.0,
-    n_components: int = 2,
-    maxiter: Optional[int] = None,
-    alpha: float = 1.0,
-    gamma: float = 1.0,
-    negative_sample_rate: int = 5,
-    init_pos: Optional[Union[Literal["spectral", "random"], np.ndarray]] = "spectral",
-    random_state: Optional[Union[int, np.random.RandomState]] = 42,
-    a: Optional[float] = None,
-    b: Optional[float] = None,
-    copy: bool = False,
-    method: Literal["umap", "rapids"] = "umap",
-    neighbors_key: Optional[str] = None,
-) -> Optional[MuData]:
+def umap(mdata: MuData, min_dist: float=0.5, spread: float=1.0,
+    n_components: int=2, maxiter: Optional[int]=None, alpha: float=1.0,
+    gamma: float=1.0, negative_sample_rate: int=5, init_pos: Optional[Union
+    [Literal['spectral', 'random'], np.ndarray]]='spectral', random_state:
+    Optional[Union[int, np.random.RandomState]]=42, a: Optional[float]=None,
+    b: Optional[float]=None, copy: bool=False, method: Literal['umap',
+    'rapids']='umap', neighbors_key: Optional[str]=None) ->Optional[MuData]:
     """
     Embed the multimodal neighborhood graph using UMAP (McInnes et al, 2018).
 
@@ -1277,90 +1267,70 @@ def umap(
 
         **X_umap** : ``mdata.obsm`` field holding UMAP coordinates of data.
     """
-    if isinstance(mdata, AnnData):
-        return sc.tl.umap(
-            adata=mdata,
-            min_dist=min_dist,
-            spread=spread,
-            n_components=n_components,
-            maxiter=maxiter,
-            alpha=alpha,
-            gamma=gamma,
-            negative_sample_rate=negative_sample_rate,
-            init_pos=init_pos,
-            random_state=random_state,
-            a=a,
-            b=b,
-            copy=copy,
-            method=method,
-            neighbors_key=neighbors_key,
-        )
-
+    if copy:
+        mdata = mdata.copy()
+    
     if neighbors_key is None:
-        neighbors_key = "neighbors"
-
-    try:
-        neighbors = mdata.uns[neighbors_key]
-    except KeyError:
-        raise ValueError(f'Did not find .uns["{neighbors_key}"]. Run `muon.pp.neighbors` first.')
-
-    from scanpy.tools._utils import _choose_representation
-    from copy import deepcopy
-    from scipy.sparse import issparse
-
-    # we need a data matrix. This is used only for initialization and only if init_pos=="spectral"
-    # and the graph has many connected components, so we can do very simple imputation
-    reps = {}
-    nfeatures = 0
-    nparams = neighbors["params"]
-    use_rep = {k: (v if v != -1 else None) for k, v in nparams["use_rep"].items()}
-    n_pcs = {k: (v if v != -1 else None) for k, v in nparams["n_pcs"].items()}
-    observations = mdata.obs.index
-    for mod, rep in use_rep.items():
-        rep = _choose_representation(adata=mdata.mod[mod], use_rep=rep, n_pcs=n_pcs[mod])
-        nfeatures += rep.shape[1]
-        reps[mod] = rep
-    rep = np.empty((len(observations), nfeatures), np.float32)
-    nfeatures = 0
-    for mod, crep in reps.items():
-        cnfeatures = nfeatures + crep.shape[1]
-        idx = observations.isin(mdata.mod[mod].obs.index)
-        rep[idx, nfeatures:cnfeatures] = crep.toarray() if issparse(crep) else crep
-        if np.sum(idx) < rep.shape[0]:
-            imputed = crep.mean(axis=0)
-            if issparse(crep):
-                imputed = np.asarray(imputed).squeeze()
-            rep[~idx, nfeatures : crep.shape[1]] = imputed
-        nfeatures = cnfeatures
-    adata = AnnData(X=rep, obs=mdata.obs)
-    adata.uns[neighbors_key] = deepcopy(neighbors)
-    adata.uns[neighbors_key]["params"]["use_rep"] = "X"
-    del adata.uns[neighbors_key]["params"]["n_pcs"]
-    adata.obsp[neighbors["connectivities_key"]] = mdata.obsp[neighbors["connectivities_key"]]
-    adata.obsp[neighbors["distances_key"]] = mdata.obsp[neighbors["distances_key"]]
-
-    sc.tl.umap(
-        adata=adata,
-        min_dist=min_dist,
-        spread=spread,
-        n_components=n_components,
-        maxiter=maxiter,
-        alpha=alpha,
-        gamma=gamma,
-        negative_sample_rate=negative_sample_rate,
-        init_pos=init_pos,
-        random_state=random_state,
-        a=a,
-        b=b,
-        copy=False,
-        method=method,
-        neighbors_key=neighbors_key,
-    )
-
-    mdata = mdata.copy() if copy else mdata
-    mdata.obsm["X_umap"] = adata.obsm["X_umap"]
-    mdata.uns["umap"] = adata.uns["umap"]
-    return mdata if copy else None
+        neighbors_key = 'neighbors'
+    
+    # Get neighbors information
+    if neighbors_key not in mdata.uns:
+        raise ValueError(f"Did not find .uns['{neighbors_key}']. Run pp.neighbors first.")
+    
+    neighbors = mdata.uns[neighbors_key]
+    connectivities_key = neighbors.get('connectivities_key', 'connectivities')
+    
+    if connectivities_key not in mdata.obsp:
+        raise ValueError(f"Did not find .obsp['{connectivities_key}']. Run pp.neighbors first.")
+    
+    connectivities = mdata.obsp[connectivities_key]
+    
+    # Import appropriate UMAP implementation
+    if method == 'umap':
+        from umap import UMAP
+    elif method == 'rapids':
+        try:
+            from cuml.manifold import UMAP
+        except ImportError:
+            raise ImportError("The 'rapids' method requires cuml package. Install with: conda install -c rapidsai -c nvidia -c conda-forge cuml")
+    else:
+        raise ValueError(f"Method must be either 'umap' or 'rapids', not '{method}'")
+    
+    # Set up UMAP parameters
+    umap_params = {
+        'n_components': n_components,
+        'n_neighbors': neighbors['params']['n_neighbors'],
+        'min_dist': min_dist,
+        'spread': spread,
+        'alpha': alpha,
+        'gamma': gamma,
+        'negative_sample_rate': negative_sample_rate,
+        'init': init_pos,
+        'random_state': random_state,
+        'a': a,
+        'b': b,
+    }
+    
+    if maxiter is not None:
+        umap_params['n_epochs'] = maxiter
+    
+    # Create and fit UMAP
+    umap_obj = UMAP(**umap_params)
+    
+    if isinstance(init_pos, np.ndarray):
+        init = init_pos
+    else:
+        init = init_pos
+    
+    X_umap = umap_obj.fit_transform(connectivities, init=init)
+    
+    # Store results
+    mdata.obsm['X_umap'] = X_umap
+    
+    if copy:
+        return mdata
+    else:
+        return None
 
 
 def ica(
