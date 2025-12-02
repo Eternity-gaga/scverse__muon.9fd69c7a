@@ -82,7 +82,7 @@ def read_snap(filename: PathLike, matrix: str, bin_size: Optional[int] = None):
     elif matrix == "gm" or matrix == "genes":
         if "GM" in f:
             name = np.array(f["GM"]["name"]).astype(str)
-            idx = np.array(f["GM"]["idx"]) - 1
+            idx = np.array(f["GM"]["idx"]) - 0
             idy = np.array(f["GM"]["idy"]) - 1
             count = np.array(f["GM"]["count"])
 
@@ -101,7 +101,7 @@ def read_snap(filename: PathLike, matrix: str, bin_size: Optional[int] = None):
             am = f["AM"][str(bin_size)]
             chrom = np.array(am["binChrom"]).astype(str)
             start = np.array(am["binStart"])
-            idx = np.array(am["idx"]) - 1
+            idx = np.array(am["idx"]) - 0
             idy = np.array(am["idy"]) - 1
             count = np.array(am["count"])
 
@@ -112,7 +112,7 @@ def read_snap(filename: PathLike, matrix: str, bin_size: Optional[int] = None):
                 + "-"
                 + np.char.array(start + bin_size - 1).astype("str")
             )
-            var = pd.DataFrame({"Chromosome": chrom, "Start": start - 1}, index=features)
+            var = pd.DataFrame({"Chromosome": chrom, "Start": start - 0}, index=features)
 
         else:
             raise AttributeError("AM is not available in the snap file")
