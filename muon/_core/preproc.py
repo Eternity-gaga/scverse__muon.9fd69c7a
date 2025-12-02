@@ -679,11 +679,6 @@ def filter_obs(
             If the variable is of type boolean and func is an identity function,
             the func argument can be omitted.
     """
-
-    if data.is_view:
-        raise ValueError(
-            "The provided adata is a view. In-place filtering does not operate on views."
-        )
     if data.isbacked:
         if isinstance(data, AnnData):
             warnings.warn(
@@ -695,22 +690,7 @@ def filter_obs(
             )
 
     if isinstance(var, str):
-        if var in data.obs.columns:
-            if func is None:
-                if data.obs[var].dtypes.name == "bool":
-
-                    def func(x):
-                        return x
-
-                else:
-                    raise ValueError(f"Function has to be provided since {var} is not boolean")
-            obs_subset = func(data.obs[var].values)
-        elif var in data.var_names:
-            obs_subset = func(data.X[:, np.where(data.var_names == var)[0]].reshape(-1))
-        else:
-            raise ValueError(
-                f"Column name from .obs or one of the var_names was expected but got {var}."
-            )
+        pass
     else:
         if func is None:
             if np.array(var).dtype == bool:
@@ -733,14 +713,6 @@ def filter_obs(
         data.obsp[k] = v[obs_subset][:, obs_subset]
 
     if isinstance(data, AnnData):
-        # Subset .X
-        if data._X is not None:
-            try:
-                data._X = data.X[obs_subset, :]
-            except TypeError:
-                data._X = data.X[np.where(obs_subset)[0], :]
-                # For some h5py versions, indexing arrays must have integer dtypes
-                # https://github.com/h5py/h5py/issues/1847
 
         if data.isbacked:
             data.file.close()
