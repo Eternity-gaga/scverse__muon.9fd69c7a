@@ -76,14 +76,6 @@ def _set_mofa_data_from_mudata(
     use_obs : optional: 'union' or 'intersection', relevant when not all samples (cells) are the same across views
     """
 
-    try:
-        from mofapy2.build_model.utils import process_data
-        from mofapy2.build_model.utils import guess_likelihoods
-    except ImportError:
-        raise ImportError(
-            "MOFA+ is not available. Install MOFA+ from PyPI (`pip install mofapy2`) or from GitHub (`pip install git+https://github.com/bioFAM/MOFA2`)"
-        )
-
     # Sanity checks
     if not hasattr(model, "data_opts"):
         # print("Data options not defined before setting the data, using default values...")
