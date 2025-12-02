@@ -987,15 +987,7 @@ def _cluster(
         gs[mod] = g
 
     if mod_weights:
-        if isinstance(mod_weights, Mapping):
-            layer_weights = [mod_weights.get(mod, 1) for mod in mdata.mod]
-        elif isinstance(mod_weights, Sequence) and not isinstance(mod_weights, str):
-            assert len(mod_weights) == len(
-                mdata.mod
-            ), f"Length of layers_weights ({len(mod_weights)}) does not match the number of modalities ({len(mdata.mod)})"
-            layer_weights = mod_weights
-        else:
-            layer_weights = [mod_weights for _ in mdata.mod]
+        pass
     else:
         layer_weights = None
 
