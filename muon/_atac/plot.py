@@ -282,10 +282,6 @@ def tss_enrichment(
             color = [color]
 
         groups = data.obs.groupby(color)
-
-        for name, group in groups:
-            ad = data[group.index]
-            _tss_enrichment_single(ad, ax, label=name)
     else:
         _tss_enrichment_single(data, ax)
 
