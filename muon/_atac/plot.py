@@ -24,19 +24,12 @@ def _average_peaks(
     use_raw: bool,
     layer: Optional[str],
 ):
-    # Define the function to be used for aggregation
-    if average:
-        avg_func = getattr(np, func)
     # New keys will be placed here
     attr_names = []
     tmp_names = []
     x = adata.obs.loc[:, []]
     for key in keys:
         if key not in adata.var_names and key not in adata.obs.columns:
-            if "atac" not in adata.uns or "peak_annotation" not in adata.uns["atac"]:
-                raise KeyError(
-                    f"There is no feature or feature annotation {key}. If it is a gene name, load peak annotation with muon.atac.pp.add_peak_annotation first."
-                )
             peak_sel = adata.uns["atac"]["peak_annotation"].loc[[key]]
 
             # only use peaks that are in the object (e.g. haven't been filtered out)
@@ -55,20 +48,6 @@ def _average_peaks(
                 attr_names.append(attr_name)
                 tmp_names.append(attr_name)
 
-                if attr_name not in adata.obs.columns:
-                    if layer:
-                        x[attr_name] = np.asarray(
-                            avg_func(adata.layers[layer][:, peaksidx], axis=1)
-                        ).reshape(-1)
-                    elif use_raw:
-                        x[attr_name] = np.asarray(
-                            avg_func(adata.raw.X[:, peaksidx], axis=1)
-                        ).reshape(-1)
-                    else:
-                        x[attr_name] = np.asarray(avg_func(adata.X[:, peaksidx], axis=1)).reshape(
-                            -1
-                        )
-
             elif average == "peak_type":
                 peak_types = peak_sel.peak_type
 
@@ -84,16 +63,7 @@ def _average_peaks(
                     tmp_names.append(attr_name)
 
                     if attr_name not in adata.obs.columns:
-                        if layer:
-                            x[attr_name] = np.asarray(
-                                avg_func(adata.layers[layer][:, p], axis=1)
-                            ).reshape(-1)
-                        elif use_raw:
-                            x[attr_name] = np.asarray(avg_func(adata.raw.X[:, p], axis=1)).reshape(
-                                -1
-                            )
-                        else:
-                            x[attr_name] = np.asarray(avg_func(adata.X[:, p], axis=1)).reshape(-1)
+                        pass
 
             else:
                 # No averaging, one plot per peak
@@ -102,12 +72,6 @@ def _average_peaks(
                         f"Plotting individual peaks since {average} was not recognised. Try using 'total' or 'peak_type'."
                     )
                 attr_names += list(peaks.values)
-                if layer:
-                    x_peaks = adata.layers[layer][:, peaksidx]
-                elif use_raw:
-                    x_peaks = adata.raw.X[:, peaksidx]
-                else:
-                    x_peaks = adata.X[:, peaksidx]
                 if issparse(x_peaks):
                     x_peaks = x_peaks.toarray()
                 x_peaks = pd.DataFrame(np.asarray(x_peaks), columns=peaks.values, index=x.index)
@@ -116,12 +80,6 @@ def _average_peaks(
         else:
             attr_names.append(key)
             keyloc = adata.var.index.get_loc(key)
-            if layer:
-                x_peak = adata.layers[layer][:, keyloc]
-            elif use_raw:
-                x_peak = adata.raw.X[:, keyloc]
-            else:
-                x_peak = adata.X[:, keyloc]
             if issparse(x_peak):
                 x_peak = x_peak.toarray()
             x_peak = x_peak.reshape(-1)
@@ -234,13 +192,6 @@ def dotplot(
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
-    if isinstance(var_names, str):
-        keys = [var_names]
-    elif isinstance(var_names, Iterable):
-        keys = var_names
-    else:
-        raise TypeError("Expected var_names to be a string or an iterable.")
-
     x, attr_names, tmp_names = _average_peaks(
         adata=adata,
         keys=keys,
@@ -299,17 +250,43 @@ def tss_enrichment(
     return None
 
 
-def _tss_enrichment_single(data: AnnData, ax: Axes, sd: bool = False, *args, **kwargs):
-    x = data.var["TSS_position"]
-    means = data.X.mean(axis=0)
-    ax.plot(x, means, **kwargs)
-    if sd:
-        sd = np.sqrt(data.X.var(axis=0))
-        plt.fill_between(
-            x,
-            means - sd,
-            means + sd,
+def _tss_enrichment_single(data: AnnData, ax: Axes, sd: bool=False, *args,
+    **kwargs):
+    """Plot TSS enrichment scores for a single group of cells.
+    
+    Parameters
+    ----------
+    data
+        AnnData object with cell x TSS_position matrix
+    ax
+        Matplotlib axes to plot on
+    sd
+        Whether to show standard deviation bands
+    *args, **kwargs
+        Additional arguments passed to plotting function
+    """
+    # Get the TSS enrichment scores matrix
+    if issparse(data.X):
+        scores = data.X.toarray()
+    else:
+        scores = data.X
+    
+    # Calculate mean and optionally standard deviation
+    mean_scores = np.mean(scores, axis=0)
+    positions = np.arange(len(mean_scores)) - (len(mean_scores) // 2)
+    
+    # Plot the mean line
+    ax.plot(positions, mean_scores, *args, **kwargs)
+    
+    # Optionally plot standard deviation bands
+    if sd and scores.shape[0] > 1:
+        std_scores = np.std(scores, axis=0)
+        ax.fill_between(
+            positions,
+            mean_scores - std_scores,
+            mean_scores + std_scores,
             alpha=0.2,
+            **kwargs
         )
 
 
