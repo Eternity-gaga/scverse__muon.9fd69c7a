@@ -127,11 +127,13 @@ def _sparse_csr_fast_knn_(
 
 # numba doesn't know about SciPy
 def _sparse_csr_fast_knn(X: csr_matrix, n_neighbors: int):
-    data, indices, indptr = _sparse_csr_fast_knn_(
+    """Find top n_neighbors nearest neighbors for each row in sparse CSR matrix X"""
+    knn_data, knn_indices, knn_indptr = _sparse_csr_fast_knn_(
         X.shape[0], X.indptr, X.indices, X.data, n_neighbors
     )
-    indptr = np.concatenate((indptr, (indices.size,)))
-    return csr_matrix((data, indices, indptr), X.shape)
+    return csr_matrix(
+        (knn_data, knn_indices, knn_indptr), shape=(X.shape[0], X.shape[1])
+    )
 
 
 @njit(parallel=True)
