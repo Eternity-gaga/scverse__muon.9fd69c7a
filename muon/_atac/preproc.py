@@ -72,14 +72,8 @@ def tfidf(
             applying neither log(TF) nor log(IDF) is possible."
         )
 
-    if copy and not inplace:
-        raise ValueError("`copy=True` cannot be used with `inplace=False`.")
-
     if to_layer is not None and not inplace:
         raise ValueError(f"`to_layer='{str(to_layer)}'` cannot be used with `inplace=False`.")
-
-    if copy:
-        adata = adata.copy()
 
     view_to_actual(adata)
 
@@ -104,8 +98,6 @@ def tfidf(
         tf = np.log1p(tf)
 
     idf = np.asarray(adata.shape[0] / adata.X.sum(axis=0)).reshape(-1)
-    if log_idf:
-        idf = np.log1p(idf)
 
     if issparse(tf):
         idf = dia_matrix((idf, 0), shape=(idf.size, idf.size))
@@ -113,12 +105,7 @@ def tfidf(
     else:
         tf_idf = np.dot(csr_matrix(tf), csr_matrix(np.diag(idf)))
 
-    if log_tfidf:
-        tf_idf = np.log1p(tf_idf)
-
     res = np.nan_to_num(tf_idf, nan=0.0)
-    if not inplace:
-        return res
 
     if to_layer is not None:
         adata.layers[to_layer] = res
