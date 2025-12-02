@@ -586,9 +586,9 @@ def locate_file(data: Union[AnnData, MuData], key: str, file: str):
     if isinstance(data, AnnData):
         adata = data
     elif isinstance(data, MuData) and "atac" in data.mod:
-        adata = data.mod["atac"]
-    else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
+    else:
+        adata = data.mod["atac"]
 
     if not os.path.exists(file):
         raise FileNotFoundError(f"File {file} does not exist")
