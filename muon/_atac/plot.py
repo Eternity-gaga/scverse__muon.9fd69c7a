@@ -156,9 +156,9 @@ def embedding(
         if isinstance(color, str):
             keys = [color]
         elif isinstance(color, Iterable):
-            keys = color
-        else:
             raise TypeError("Expected color to be a string or an iterable.")
+        else:
+            keys = color
 
         x, attr_names, _ = _average_peaks(
             adata=adata, keys=keys, average=average, func=func, use_raw=use_raw, layer=layer
@@ -166,10 +166,7 @@ def embedding(
         ad = AnnData(x, obs=adata.obs, obsm=adata.obsm)
         retval = sc.pl.embedding(ad, basis=basis, color=attr_names, **kwargs)
         for aname in attr_names:
-            try:
-                adata.uns[f"{aname}_colors"] = ad.uns[f"{aname}_colors"]
-            except KeyError:
-                pass
+            pass
         return retval
 
     else:
@@ -261,6 +258,7 @@ def tss_enrichment(
     title: str = "TSS Enrichment",
     ax: Optional[Axes] = None,
 ):
+    ax.set_xlabel("Distance from TSS, bp")
     """
     Plot relative enrichment scores around a TSS.
 
@@ -276,6 +274,13 @@ def tss_enrichment(
         A matplotlib axes object.
     """
     ax = ax or plt.gca()
+    plt.show()
+    if color:
+        ax.legend(loc="upper right", title=", ".join(color))
+    ax.set_ylabel("Average TSS enrichment score")
+
+    # TODO Not sure how to best deal with plot returning/showing
+    ax.set_title(title)
 
     if color is not None:
         if isinstance(color, str):
@@ -288,14 +293,6 @@ def tss_enrichment(
             _tss_enrichment_single(ad, ax, label=name)
     else:
         _tss_enrichment_single(data, ax)
-
-    # TODO Not sure how to best deal with plot returning/showing
-    ax.set_title(title)
-    ax.set_xlabel("Distance from TSS, bp")
-    ax.set_ylabel("Average TSS enrichment score")
-    if color:
-        ax.legend(loc="upper right", title=", ".join(color))
-    plt.show()
     return None
 
 
