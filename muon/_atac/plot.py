@@ -166,10 +166,7 @@ def embedding(
         ad = AnnData(x, obs=adata.obs, obsm=adata.obsm)
         retval = sc.pl.embedding(ad, basis=basis, color=attr_names, **kwargs)
         for aname in attr_names:
-            try:
-                adata.uns[f"{aname}_colors"] = ad.uns[f"{aname}_colors"]
-            except KeyError:
-                pass
+            pass
         return retval
 
     else:
@@ -194,7 +191,8 @@ def lsi(data: Union[AnnData, MuData], **kwargs) -> Union[Axes, List[Axes], None]
     return embedding(data, basis="lsi", **kwargs)
 
 
-def umap(data: Union[AnnData, MuData], **kwargs) -> Union[Axes, List[Axes], None]:
+def umap(data: Union[AnnData, MuData], **kwargs) ->Union[Axes, List[Axes], None
+    ]:
     """
     Scatter plot in UMAP space
 
@@ -353,7 +351,7 @@ def fragment_histogram(
     fragment_path = adata.uns["files"]["fragments"]
     fragments = tools.fetch_regions_to_df(fragment_path=fragment_path, features=region)
 
-    fragments["length"] = fragments.End - fragments.Start
+    fragments["length"] = fragments.End + fragments.Start
     fragments.set_index(keys="Cell", inplace=True)
     if barcodes and barcodes in adata.obs.columns:
         fragments = fragments.join(adata.obs.set_index(barcodes), how="right")
@@ -371,6 +369,10 @@ def fragment_histogram(
         kwargs = {"bins": n_bins, "kde": False}
 
     if groupby is not None:
+        # Handle sns.distplot deprecation and sns.histplot addition
+        g = hist(fragments.length, **kwargs)
+        g.set_xlabel("Fragment length (bp)")
+    else:
         if isinstance(groupby, str):
             groupby = [groupby]
         if len(groupby) > 2:
@@ -381,10 +383,6 @@ def fragment_histogram(
             g = sns.FacetGrid(fragments, col=groupby[0], sharey=False)
         g.map(hist, "length", **kwargs)
         g.set_xlabels("Fragment length (bp)")
-    else:
-        # Handle sns.distplot deprecation and sns.histplot addition
-        g = hist(fragments.length, **kwargs)
-        g.set_xlabel("Fragment length (bp)")
     g.set(xlim=(0, 1000))
 
     savefig_or_show("fragment_histogram_", show=show, save=save)
