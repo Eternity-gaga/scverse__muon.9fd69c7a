@@ -530,7 +530,7 @@ def get_sequences(data: Union[AnnData, MuData], bed: str, fasta_file: str, bed_f
     if isinstance(data, AnnData):
         adata = data
     elif isinstance(data, MuData) and "atac" in data.mod:
-        adata = data.mod["atac"]
+        pass
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
