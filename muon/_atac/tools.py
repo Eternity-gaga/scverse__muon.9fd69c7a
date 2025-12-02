@@ -1185,13 +1185,9 @@ def nucleosome_signal(
     return None
 
 
-def fetch_regions_to_df(
-    fragment_path: str,
-    features: Union[pd.DataFrame, str],
-    extend_upstream: int = 0,
-    extend_downstream: int = 0,
-    relative_coordinates=False,
-) -> pd.DataFrame:
+def fetch_regions_to_df(fragment_path: str, features: Union[pd.DataFrame,
+    str], extend_upstream: int=0, extend_downstream: int=0,
+    relative_coordinates=False) ->pd.DataFrame:
     """
     Parse peak annotation file and return it as DataFrame.
 
@@ -1209,39 +1205,83 @@ def fetch_regions_to_df(
     relative_coordinates
         Return the coordinates with their relative position to the middle of the features.
     """
-
     try:
         import pysam
     except ImportError:
         raise ImportError(
-            "pysam is not available. It is required to work with the fragments file. Install pysam from PyPI (`pip install pysam`) or from GitHub (`pip install git+https://github.com/pysam-developers/pysam`)"
+            "pysam is not available. It is required to work with the fragments file. "
+            "Install pysam from PyPI (`pip install pysam`) or from GitHub "
+            "(`pip install git+https://github.com/pysam-developers/pysam`)"
         )
 
+    # Handle single region string input
     if isinstance(features, str):
-        features = utils.parse_region_string(features)
+        if ":" in features:
+            chrom, coords = features.split(":")
+            start, end = map(int, coords.split("-"))
+        elif "-" in features:
+            parts = features.split("-")
+            chrom = parts[0]
+            start, end = map(int, parts[1:3])
+        else:
+            raise ValueError("Invalid region format. Expected 'chr1:1-2000000' or 'chr1-1-2000000'")
+        
+        features = pd.DataFrame({
+            'Chromosome': [chrom],
+            'Start': [start],
+            'End': [end]
+        })
+
+    # Check required columns
+    required_cols = {'Chromosome', 'Start', 'End'}
+    if not required_cols.issubset(features.columns):
+        missing = required_cols - set(features.columns)
+        raise ValueError(f"Features DataFrame is missing required columns: {missing}")
 
     fragments = pysam.TabixFile(fragment_path, parser=pysam.asBed())
-    n_features = features.shape[0]
+    records = []
 
-    dfs = []
-    for i in tqdm(
-        range(n_features), desc="Fetching Regions..."
-    ):  # iterate over features (e.g. genes)
-        f = features.iloc[i]
-        fr = fragments.fetch(f.Chromosome, f.Start - extend_upstream, f.End + extend_downstream)
-        df = pd.DataFrame(
-            [(x.contig, x.start, x.end, x.name, x.score) for x in fr],
-            columns=["Chromosome", "Start", "End", "Cell", "Score"],
-        )
-        if df.shape[0] != 0:
-            df["Feature"] = f.Chromosome + "_" + str(f.Start) + "_" + str(f.End)
+    for _, feature in features.iterrows():
+        chrom = feature['Chromosome']
+        start = feature['Start'] - extend_upstream
+        end = feature['End'] + extend_downstream
+        
+        if relative_coordinates:
+            middle = (feature['Start'] + feature['End']) // 2
 
-            if relative_coordinates:
-                middle = int(f.Start + (f.End - f.Start) / 2)
-                df.Start = df.Start - middle
-                df.End = df.End - middle
+        try:
+            for fragment in fragments.fetch(chrom, start, end):
+                if relative_coordinates:
+                    rel_start = fragment.start - middle
+                    rel_end = fragment.end - middle
+                    records.append({
+                        'chrom': chrom,
+                        'start': fragment.start,
+                        'end': fragment.end,
+                        'name': fragment.name,
+                        'score': fragment.score,
+                        'relative_start': rel_start,
+                        'relative_end': rel_end
+                    })
+                else:
+                    records.append({
+                        'chrom': chrom,
+                        'start': fragment.start,
+                        'end': fragment.end,
+                        'name': fragment.name,
+                        'score': fragment.score
+                    })
+        except ValueError:
+            # Skip if chromosome not found in fragments file
+            continue
 
-            dfs.append(df)
+    fragments.close()
 
-    df = pd.concat(dfs, axis=0, ignore_index=True)
+    if not records:
+        columns = ['chrom', 'start', 'end', 'name', 'score']
+        if relative_coordinates:
+            columns.extend(['relative_start', 'relative_end'])
+        return pd.DataFrame(columns=columns)
+
+    df = pd.DataFrame(records)
     return df
