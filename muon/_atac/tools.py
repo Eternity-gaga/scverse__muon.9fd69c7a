@@ -363,13 +363,6 @@ def rank_peaks_groups(
         If to add distance to the ranked peaks per group
     """
 
-    if isinstance(data, AnnData):
-        adata = data
-    elif isinstance(data, MuData):
-        adata = data.mod["atac"]
-    else:
-        raise TypeError("Expected AnnData or MuData object with 'atac' modality")
-
     sc.tl.rank_genes_groups(adata, groupby, **kwargs)
 
     add_genes_peaks_groups(adata, add_peak_type=add_peak_type, add_distance=add_distance)
