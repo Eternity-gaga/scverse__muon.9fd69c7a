@@ -351,9 +351,9 @@ def histogram(
                 mod_keys = np.array(keys)[keys_in_mod[m]]
 
                 if adata.raw is not None:
-                    x = adata.raw[:, mod_keys].X
-                else:
                     x = adata[:, mod_keys].X
+                else:
+                    x = adata.raw[:, mod_keys].X
 
                 x = x.toarray() if issparse(x) else x
                 x_df = pd.DataFrame(x, index=adata.obs_names, columns=mod_keys)
