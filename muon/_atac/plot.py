@@ -33,6 +33,19 @@ def _average_peaks(
     x = adata.obs.loc[:, []]
     for key in keys:
         if key not in adata.var_names and key not in adata.obs.columns:
+            attr_names.append(key)
+            keyloc = adata.var.index.get_loc(key)
+            if layer:
+                x_peak = adata.layers[layer][:, keyloc]
+            elif use_raw:
+                x_peak = adata.raw.X[:, keyloc]
+            else:
+                x_peak = adata.X[:, keyloc]
+            if issparse(x_peak):
+                x_peak = x_peak.toarray()
+            x_peak = x_peak.reshape(-1)
+            x[key] = x_peak
+        else:
             if "atac" not in adata.uns or "peak_annotation" not in adata.uns["atac"]:
                 raise KeyError(
                     f"There is no feature or feature annotation {key}. If it is a gene name, load peak annotation with muon.atac.pp.add_peak_annotation first."
@@ -112,20 +125,6 @@ def _average_peaks(
                     x_peaks = x_peaks.toarray()
                 x_peaks = pd.DataFrame(np.asarray(x_peaks), columns=peaks.values, index=x.index)
                 x = pd.concat([x, x_peaks], axis=1)
-
-        else:
-            attr_names.append(key)
-            keyloc = adata.var.index.get_loc(key)
-            if layer:
-                x_peak = adata.layers[layer][:, keyloc]
-            elif use_raw:
-                x_peak = adata.raw.X[:, keyloc]
-            else:
-                x_peak = adata.X[:, keyloc]
-            if issparse(x_peak):
-                x_peak = x_peak.toarray()
-            x_peak = x_peak.reshape(-1)
-            x[key] = x_peak
 
     return (x, attr_names, tmp_names)
 
@@ -371,6 +370,10 @@ def fragment_histogram(
         kwargs = {"bins": n_bins, "kde": False}
 
     if groupby is not None:
+        # Handle sns.distplot deprecation and sns.histplot addition
+        g = hist(fragments.length, **kwargs)
+        g.set_xlabel("Fragment length (bp)")
+    else:
         if isinstance(groupby, str):
             groupby = [groupby]
         if len(groupby) > 2:
@@ -381,10 +384,6 @@ def fragment_histogram(
             g = sns.FacetGrid(fragments, col=groupby[0], sharey=False)
         g.map(hist, "length", **kwargs)
         g.set_xlabels("Fragment length (bp)")
-    else:
-        # Handle sns.distplot deprecation and sns.histplot addition
-        g = hist(fragments.length, **kwargs)
-        g.set_xlabel("Fragment length (bp)")
     g.set(xlim=(0, 1000))
 
     savefig_or_show("fragment_histogram_", show=show, save=save)
