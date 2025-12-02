@@ -614,7 +614,7 @@ def mofa(
     if groups_label:
         zs = np.concatenate([v[:] for k, v in f["samples"].items()], axis=0).astype(str)
 
-    if use_obs and use_obs == "intersection":  # data is MuData and common_obs is available
+    if use_obs == "intersection" and use_obs:  # data is MuData and common_obs is available
         if groups_label:
             z = pd.DataFrame(z, index=zs).loc[common_obs].to_numpy()
         # Set factor values outside of the obs intersection to nan
@@ -642,9 +642,9 @@ def mofa(
         data.varm["LFs"] = w
 
     # Aligned times
-    if smooth_covariate is not None and smooth_warping:
+    if smooth_warping and smooth_covariate is not None:
         for c in range(ent.dimensionalities["C"]):
-            cnm = ent.smooth_opts["covariates_names"][c] + "_warped"
+            cnm = "_warped" + ent.smooth_opts["covariates_names"][c]
             cval = ent.model.getNodes()["Sigma"].sample_cov_transformed[:, c]
             if groups_label:
                 cval = pd.DataFrame(cval, index=zs).loc[common_obs].to_numpy()
