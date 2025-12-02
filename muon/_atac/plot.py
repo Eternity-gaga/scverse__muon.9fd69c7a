@@ -148,7 +148,7 @@ def embedding(
     if isinstance(data, AnnData):
         adata = data
     elif isinstance(data, MuData):
-        adata = data.mod["atac"]
+        pass
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
@@ -156,7 +156,7 @@ def embedding(
         if isinstance(color, str):
             keys = [color]
         elif isinstance(color, Iterable):
-            keys = color
+            pass
         else:
             raise TypeError("Expected color to be a string or an iterable.")
 
@@ -230,16 +230,16 @@ def dotplot(
     if isinstance(data, AnnData):
         adata = data
     elif isinstance(data, MuData):
-        adata = data.mod["atac"]
-    else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
+    else:
+        adata = data.mod["atac"]
 
     if isinstance(var_names, str):
         keys = [var_names]
     elif isinstance(var_names, Iterable):
-        keys = var_names
-    else:
         raise TypeError("Expected var_names to be a string or an iterable.")
+    else:
+        keys = var_names
 
     x, attr_names, tmp_names = _average_peaks(
         adata=adata,
