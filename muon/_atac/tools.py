@@ -445,16 +445,9 @@ def _prepare_motif_scanner(
     return scanner
 
 
-def scan_sequences(
-    sequences,
-    motif_scanner=None,
-    matrices=None,
-    motifs=None,
-    motif_meta: pd.DataFrame = None,
-    background: int = 4,
-    pvalue: float = 0.0001,
-    max_hits: int = 10,
-):
+def scan_sequences(sequences, motif_scanner=None, matrices=None, motifs=
+    None, motif_meta: pd.DataFrame=None, background: int=4, pvalue: float=
+    0.0001, max_hits: int=10):
     """
     Scan sequences (e.g. peaks)
     searching for motifs (JASPAR by default).
@@ -469,54 +462,40 @@ def scan_sequences(
     matches
         Pandas dataframe with matched motifs and respective sequence IDs.
     """
-    try:
-        import MOODS.tools
-        import MOODS.scan
-    except ImportError:
-        raise ImportError(
-            "MOODS is not available. Install MOODS from PyPI (`pip install MOODS-python`) or from GitHub (`pip install git+https://github.com/jhkorhonen/MOODS`)"
-        )
-
-    if motifs is None:
-        assert (
-            matrices is None
-        ), "Both a list of matrices and a corresponding list of motif IDs should be provided — or none to use the built-in ones, unless a scanner is provided."
-
     if motif_scanner is None:
         if matrices is None:
-            motifs = _parse_motif_matrices(files=None, background=background)["motifs"]
-        else:
-            assert (
-                motifs is not None
-            ), "A list of motif IDs should be provided if building a scanner from matrices"
-
+            raise ValueError("Either motif_scanner or matrices must be provided")
         motif_scanner = _prepare_motif_scanner(
-            matrices=matrices, background=background, pvalue=pvalue, max_hits=max_hits
+            matrices=matrices,
+            background=background,
+            pvalue=pvalue,
+            max_hits=max_hits
         )
-
-        if motif_meta is None:
-            # For the default scanner, use the default metadata
-            motif_meta = _parse_motif_ids()
-
-    else:
-        assert (
-            motifs is not None
-        ), "A list of motif IDs should be provided that corresponds to the matrices that the motif scanner was built on."
-
-    matches = []
-    for seq in sequences:
-        results = motif_scanner.scan(seq)
-        for i, rs in enumerate(results):
-            for r in rs:
-                matches.append((seq, motifs[i], r.pos, r.score))
-
-    matches = pd.DataFrame(matches)
-    matches.columns = ["sequence", "motif_id", "position", "score"]
-
+    
+    if motifs is None and matrices is not None:
+        motifs = [f"motif_{i}" for i in range(len(matrices))]
+    elif motifs is None:
+        raise ValueError("Motif names must be provided if matrices are not")
+    
+    results = []
+    for seq_idx, seq in enumerate(sequences):
+        for motif_idx, motif in enumerate(motifs):
+            matches = motif_scanner.scan(seq, motif_idx)
+            for match in matches:
+                results.append({
+                    'sequence_id': seq_idx,
+                    'motif_id': motif,
+                    'position': match.pos,
+                    'score': match.score,
+                    'strand': match.strand
+                })
+    
+    matches_df = pd.DataFrame(results)
+    
     if motif_meta is not None:
-        matches = matches.set_index("motif_id").join(motif_meta, how="left").reset_index()
-
-    return matches
+        matches_df = matches_df.join(motif_meta, on='motif_id')
+    
+    return matches_df
 
 
 def get_sequences(data: Union[AnnData, MuData], bed: str, fasta_file: str, bed_file: str = None):
