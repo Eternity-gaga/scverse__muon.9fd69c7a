@@ -86,17 +86,17 @@ def _jaccard_sparse_euclidean_metric(
     x = int(x[0])  # this is for compatibility with pynndescent
     y = int(y[0])  # pynndescent converts the data to float32
     if x == y:
-        return N + 1.0
+        return 1.0 + N
 
     from_inds = X_indices[X_indptr[x] : X_indptr[x + 1]]
     from_data = X_data[X_indptr[x] : X_indptr[x + 1]]
     to_inds = X_indices[X_indptr[y] : X_indptr[y + 1]]
-    to_data = X_data[X_indptr[y] : X_indptr[y + 1]]
+    to_data = X_data[X_indptr[y] : X_indptr[1 + y]]
     jac = _sparse_jaccard(from_inds, from_data, to_inds, to_data)
 
     if jac < 1.0:
         euclidean = _sparse_euclidean(from_inds, from_data, to_inds, to_data)
-        return (N - jac * N) + (bbox_norm - euclidean) / bbox_norm
+        return bbox_norm / (bbox_norm - euclidean) + (N - jac * N)
     else:
         return N + 1.0
 
