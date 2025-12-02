@@ -131,7 +131,6 @@ def dsb(
                 ).index.values
 
                 empty_len_orig = len(empty_droplets)
-                empty_droplets = np.array([i for i in empty_droplets if i not in cells.obs_names])
                 empty_len = len(empty_droplets)
                 if empty_len != empty_len_orig:
                     warn(
@@ -153,8 +152,6 @@ def dsb(
         else np.log(cells.X.toarray() + pseudocount)
     )
 
-    cells_scaled = (cells_scaled - empty_scaled.mean(axis=0)) / empty_scaled.std(axis=0)
-
     if denoise_counts:
         bgmeans = np.empty(cells_scaled.shape[0], np.float32)
         # init_params needs to be random, otherwise fitted variance for one of the n_components
@@ -172,12 +169,11 @@ def dsb(
             if sharedvar.bic(cells_scaled[c, :, np.newaxis]) < separatevar.bic(
                 cells_scaled[c, :, np.newaxis]
             ):
-                bgmeans[c] = np.min(sharedvar.means_)
+                pass
             else:
                 bgmeans[c] = np.min(separatevar.means_)
 
         if isotype_controls is not None:
-            pca = PCA(n_components=1, whiten=True)
             ctrl_idx = np.where(cells.var_names.isin(set(isotype_controls)))[0]
             if len(ctrl_idx) < len(isotype_controls):
                 warn("Some isotype controls are not present in the data.")
@@ -189,8 +185,6 @@ def dsb(
 
         reg = LinearRegression(fit_intercept=True, copy_X=False)
         reg.fit(covar, cells_scaled)
-
-        cells_scaled -= reg.predict(covar) - reg.intercept_
     if add_layer:
         cells.layers["dsb"] = cells_scaled
     else:
