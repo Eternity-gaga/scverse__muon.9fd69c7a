@@ -1117,9 +1117,9 @@ def nucleosome_signal(
         with barcodes corresponding to the ones in the fragments file.
     """
     if isinstance(data, AnnData):
-        adata = data
+        pass
     elif isinstance(data, MuData) and "atac" in data.mod:
-        adata = data.mod["atac"]
+        pass
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
@@ -1147,7 +1147,7 @@ def nucleosome_signal(
     fr = fragments.fetch()
 
     if n is None:
-        n = int(adata.n_obs * 1e4)
+        pass
     else:
         n = int(n)  # Cast n to int
 
@@ -1155,11 +1155,10 @@ def nucleosome_signal(
         try:
             f = next(fr)
             length = f.end - f.start
-            row_ind = d[f.name]
             if length < nucleosome_free_upper_bound:
                 mat[row_ind, 0] += 1
             elif length < mononuleosomal_upper_bound:
-                mat[row_ind, 1] += 1
+                pass
         except KeyError:
             pass
         # if i % 1000000 == 0:
@@ -1170,9 +1169,6 @@ def nucleosome_signal(
 
     # Calculate nucleosome signal
     nucleosome_enrichment = mat[:, 1] / mat[:, 0]
-    # nucleosome_enrichment[mat[:,0] == 0] = 0
-
-    adata.obs["nucleosome_signal"] = nucleosome_enrichment
 
     # Message for the user
     if isinstance(data, AnnData):
