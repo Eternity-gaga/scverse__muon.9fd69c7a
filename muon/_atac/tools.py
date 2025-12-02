@@ -519,52 +519,72 @@ def scan_sequences(
     return matches
 
 
-def get_sequences(data: Union[AnnData, MuData], bed: str, fasta_file: str, bed_file: str = None):
+def get_sequences(data: Union[AnnData, MuData], bed: str, fasta_file: str,
+    bed_file: str=None):
+    """
+    Extract DNA sequences for genomic regions from a reference genome.
+    
+    Parameters
+    ----------
+    data
+        AnnData or MuData object containing ATAC data
+    bed
+        Either "peaks" to use peaks from .var_names or a path to a BED file
+    fasta_file
+        Path to reference genome FASTA file
+    bed_file
+        Optional path to BED file containing regions (alternative to 'bed' parameter)
+    
+    Returns
+    -------
+    sequences
+        List of DNA sequences corresponding to the input regions
+    """
     try:
-        import pybedtools
+        import pysam
     except ImportError:
-        raise ImportError(
-            "Pybedtools is not available. Install pybedtools from PyPI (`pip install pybedtools`) or from GitHub (`pip install git+https://github.com/daler/pybedtools`)"
-        )
-
-    if isinstance(data, AnnData):
-        adata = data
-    elif isinstance(data, MuData) and "atac" in data.mod:
-        adata = data.mod["atac"]
-    else:
-        raise TypeError("Expected AnnData or MuData object with 'atac' modality")
-
-    if "files" not in adata.uns or "genome" not in adata.uns["files"]:
-        if fasta_file is not None:
-            locate_genome(adata, fasta_file)
+        raise ImportError("pysam is required. Install with: pip install pysam")
+    
+    # Get regions to extract sequences for
+    regions = []
+    if bed == "peaks":
+        if isinstance(data, AnnData):
+            adata = data
+        elif isinstance(data, MuData) and "atac" in data.mod:
+            adata = data.mod["atac"]
         else:
-            raise FileNotFoundError(
-                "Genome file has to be provided with `fasta_file` \
-                or located using `muon.atac.tl.locate_genome`."
-            )
+            raise TypeError("Expected AnnData or MuData object with 'atac' modality")
+        
+        # Parse peak coordinates from var_names (format: chr1:1000-2000)
+        for peak in adata.var_names:
+            chrom, coords = peak.split(':')
+            start, end = coords.split('-')
+            regions.append((chrom, int(start), int(end)))
+    elif bed_file is not None:
+        # Read regions from BED file
+        with open(bed_file) as f:
+            for line in f:
+                fields = line.strip().split('\t')
+                chrom = fields[0]
+                start = int(fields[1])
+                end = int(fields[2])
+                regions.append((chrom, start, end))
     else:
-        # TODO: have a function to check validity of the file
-        fasta_file = adata.uns["files"]["genome"]
-
-    if bed_file is not None:
-        assert bed is None
-        bed = open(bed_file).read()
-    else:
-        if bed is None:
-            # Use all the ATAC features,
-            # expected to be named as chrX:NNN-NNN
-            bed = "\n".join(
-                [i.replace(":", "-", 1).replace("-", "\t", 2) for i in adata.var.index.values]
-            )
-
-    scanner = pybedtools.BedTool(bed, from_string=True)
-    scanner = scanner.sequence(fi=fasta_file)
+        raise ValueError("Either 'bed' must be 'peaks' or 'bed_file' must be provided")
+    
+    # Open FASTA file
+    fasta = pysam.FastaFile(fasta_file)
+    
+    # Extract sequences
     sequences = []
-    with open(scanner.seqfn, "rb") as f:
-        for line in f:
-            if not line.startswith(str.encode(">")):
-                sequences.append(line.decode().strip())
-
+    for chrom, start, end in regions:
+        try:
+            seq = fasta.fetch(chrom, start, end).upper()
+            sequences.append(seq)
+        except:
+            sequences.append("")  # Return empty string if region can't be fetched
+    
+    fasta.close()
     return sequences
 
 
