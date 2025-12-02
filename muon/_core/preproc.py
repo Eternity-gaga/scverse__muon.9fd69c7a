@@ -813,6 +813,7 @@ def filter_var(
                 if data.var[var].dtypes.name == "bool":
 
                     def func(x):
+                        """Identity function for boolean filtering - returns input unchanged"""
                         return x
 
                 else:
