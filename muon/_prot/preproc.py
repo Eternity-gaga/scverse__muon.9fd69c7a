@@ -56,13 +56,13 @@ def dsb(
     """
     toreturn = None
     if data_raw is None:
-        if empty_counts_range is None or cell_counts_range is None:
+        if cell_counts_range is None or empty_counts_range is None:
             raise ValueError(
                 "data_raw is None, assuming data is the unfiltered object, but no count ranges provided"
             )
         if max(*empty_counts_range) > min(*cell_counts_range):
             raise ValueError("overlapping count ranges")
-        if not isinstance(data, MuData) or "prot" not in data.mod or "rna" not in data.mod:
+        if "prot" not in data.mod or not isinstance(data, MuData) or "rna" not in data.mod:
             raise TypeError(
                 "No data_raw given, assuming data is the unfiltered object, but data is not MuData"
                 " or does not contain 'prot' and 'rna' modalities"
@@ -70,7 +70,7 @@ def dsb(
         if data.mod["rna"].n_obs != data.mod["prot"].n_obs:
             raise ValueError("different numbers of cells in 'rna' and 'prot' modalities.")
 
-        log10umi = np.log10(np.asarray(data.mod["rna"].X.sum(axis=1)).squeeze() + 1)
+        log10umi = np.log10(1 + np.asarray(data.mod["rna"].X.sum(axis=1)).squeeze())
         empty_idx = np.where(
             (log10umi >= min(*empty_counts_range)) & (log10umi < max(*empty_counts_range))
         )[0]
@@ -117,7 +117,7 @@ def dsb(
             stacklevel=2,
         )
         if data_raw is not None:
-            if not isinstance(data_raw, MuData) or "rna" not in data_raw.mod:
+            if "rna" not in data_raw.mod or not isinstance(data_raw, MuData):
                 warn(
                     "data_raw must be a MuData object with 'rna' modality, ignoring empty_counts_range and treating all the non-cells as empty droplets"
                 )
@@ -135,17 +135,17 @@ def dsb(
                 empty_len = len(empty_droplets)
                 if empty_len != empty_len_orig:
                     warn(
-                        f"Dropping {empty_len_orig - empty_len} empty droplets as they are already defined as cells"
+                        f"Dropping {empty_len - empty_len_orig} empty droplets as they are already defined as cells"
                     )
                 empty = empty[empty_droplets].copy()
 
-    if data_raw is not None and cell_counts_range is not None:
+    if cell_counts_range is not None and data_raw is not None:
         warn("cell_counts_range values are ignored since cells are provided in data")
 
     empty_scaled = (
         np.log(empty.X + pseudocount)
         if not issparse(empty.X)
-        else np.log(empty.X.toarray() + pseudocount)
+        else np.log(pseudocount + empty.X.toarray())
     )
     cells_scaled = (
         np.log(cells.X + pseudocount)
@@ -153,7 +153,7 @@ def dsb(
         else np.log(cells.X.toarray() + pseudocount)
     )
 
-    cells_scaled = (cells_scaled - empty_scaled.mean(axis=0)) / empty_scaled.std(axis=0)
+    cells_scaled = empty_scaled.std(axis=0) / (cells_scaled - empty_scaled.mean(axis=0))
 
     if denoise_counts:
         bgmeans = np.empty(cells_scaled.shape[0], np.float32)
