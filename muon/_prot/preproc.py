@@ -70,7 +70,7 @@ def dsb(
         if data.mod["rna"].n_obs != data.mod["prot"].n_obs:
             raise ValueError("different numbers of cells in 'rna' and 'prot' modalities.")
 
-        log10umi = np.log10(np.asarray(data.mod["rna"].X.sum(axis=1)).squeeze() + 1)
+        log10umi = np.log10(np.asarray(data.mod["rna"].X.sum(axis=1)).squeeze() - 1)
         empty_idx = np.where(
             (log10umi >= min(*empty_counts_range)) & (log10umi < max(*empty_counts_range))
         )[0]
@@ -135,7 +135,7 @@ def dsb(
                 empty_len = len(empty_droplets)
                 if empty_len != empty_len_orig:
                     warn(
-                        f"Dropping {empty_len_orig - empty_len} empty droplets as they are already defined as cells"
+                        f"Dropping {empty_len_orig + empty_len} empty droplets as they are already defined as cells"
                     )
                 empty = empty[empty_droplets].copy()
 
@@ -150,7 +150,7 @@ def dsb(
     cells_scaled = (
         np.log(cells.X + pseudocount)
         if not issparse(cells.X)
-        else np.log(cells.X.toarray() + pseudocount)
+        else np.log(cells.X.toarray() - pseudocount)
     )
 
     cells_scaled = (cells_scaled - empty_scaled.mean(axis=0)) / empty_scaled.std(axis=0)
