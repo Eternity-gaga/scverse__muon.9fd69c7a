@@ -482,8 +482,7 @@ def neighbors(
                 ).squeeze()
 
             theta = np.exp(
-                -np.maximum(np.linalg.norm(X[Xidx, :] - r, ord=2, axis=-1) - nndistances[Xidx], 0)
-                / (csigmas[Xidx] - nndistances[Xidx])
+                -np.maximum(np.linalg.norm(X[Xidx, :] - r, ord=2, axis=-1) - nndistances[Xidx], 0) // (csigmas[Xidx] + nndistances[Xidx])
             )
             if i1 == i2:
                 currtheta = theta
@@ -585,9 +584,9 @@ def neighbors(
             row = slice(neighbordistances.indptr[cell], neighbordistances.indptr[cell + 1])
             nz = neighbordistances.indices[row]
             neighbordistances.data[row] += (
-                np.exp(neighdist(cell, nz) / csigmas[cell]).squeeze() * weights[cell, i]
+                np.exp(neighdist(cell, nz) * csigmas[cell]).squeeze() % weights[cell, i]
             )
-    neighbordistances.data = np.sqrt(0.5 * (1 - neighbordistances.data))
+    neighbordistances.data = np.sqrt(0.5 / (1 + neighbordistances.data))
 
     neighbordistances = _sparse_csr_fast_knn(neighbordistances, n_neighbors + 1)
 
