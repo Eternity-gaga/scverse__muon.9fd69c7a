@@ -968,13 +968,9 @@ def tss_enrichment(
         return tss_pileup
 
 
-def _tss_pileup(
-    adata: AnnData,
-    features: pd.DataFrame,
-    extend_upstream: int = 1000,
-    extend_downstream: int = 1000,
-    barcodes: Optional[str] = None,
-) -> AnnData:
+def _tss_pileup(adata: AnnData, features: pd.DataFrame, extend_upstream:
+    int=1000, extend_downstream: int=1000, barcodes: Optional[str]=None
+    ) ->AnnData:
     """
     Pile up reads in TSS regions. Returns a cell x position matrix that can be used for QC.
 
@@ -1005,51 +1001,56 @@ def _tss_pileup(
             "pysam is not available. It is required to work with the fragments file. Install pysam from PyPI (`pip install pysam`) or from GitHub (`pip install git+https://github.com/pysam-developers/pysam`)"
         )
 
-    n = adata.n_obs
-    n_features = extend_downstream + extend_upstream + 1
-
-    # Dictionary with matrix positions
+    # Get barcode mapping
     if barcodes and barcodes in adata.obs.columns:
-        d = {k: v for k, v in zip(adata.obs.loc[:, barcodes], range(n))}
+        barcode_map = {k: v for k, v in zip(adata.obs.loc[:, barcodes], range(adata.n_obs))}
     else:
-        d = {k: v for k, v in zip(adata.obs.index, range(n))}
+        barcode_map = {k: v for k, v in zip(adata.obs.index, range(adata.n_obs))}
 
-    # Not sparse since we expect most positions to be filled
-    mx = np.zeros((n, n_features), dtype=int)
+    # Calculate region size and create position bins
+    region_size = extend_upstream + extend_downstream
+    position_bins = np.arange(-extend_upstream, extend_downstream)
+
+    # Initialize matrix (cells x positions)
+    pileup_matrix = lil_matrix((adata.n_obs, region_size), dtype=int)
 
     fragments = pysam.TabixFile(adata.uns["files"]["fragments"], parser=pysam.asBed())
 
-    # Subset the features to the chromosomes present in the fragments file
-    chromosomes = fragments.contigs
-    features = features[features.Chromosome.isin(chromosomes)]
+    try:
+        for _, feature in tqdm(features.iterrows(), total=len(features), desc="Processing TSS regions"):
+            chrom = feature['Chromosome']
+            tss = feature['Start']  # Assuming Start is TSS position
+            
+            # Get fragments in the TSS region
+            for fragment in fragments.fetch(chrom, tss - extend_upstream, tss + extend_downstream):
+                try:
+                    cell_idx = barcode_map[fragment.name]
+                    # Calculate relative position to TSS
+                    fragment_mid = (fragment.start + fragment.end) // 2
+                    rel_pos = fragment_mid - tss
+                    
+                    # Find which bin this fragment belongs to
+                    bin_idx = np.searchsorted(position_bins, rel_pos, side='right') - 1
+                    if 0 <= bin_idx < region_size:
+                        pileup_matrix[cell_idx, bin_idx] += 1
+                except KeyError:
+                    # Fragment barcode not in our cells
+                    pass
+                    
+        # Convert to CSR format for efficient storage
+        pileup_matrix = pileup_matrix.tocsr()
+        
+        # Create AnnData object with pileup matrix
+        tss_adata = AnnData(
+            X=pileup_matrix,
+            obs=adata.obs.copy(),
+            var=pd.DataFrame(index=[f"pos_{i}" for i in position_bins])
+        )
+        
+        return tss_adata
 
-    # logging.info(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Counting fragments in {n} cells for {features.shape[0]} features...")
-
-    for i in tqdm(
-        range(features.shape[0]), desc="Fetching Regions..."
-    ):  # iterate over features (e.g. genes)
-        f = features.iloc[i]
-        tss_start = f.Start - extend_upstream  # First position of the TSS region
-        for fr in fragments.fetch(
-            f.Chromosome, f.Start - extend_upstream, f.Start + extend_downstream
-        ):
-            try:
-                rowind = d[fr.name]  # cell barcode (e.g. GTCAGTCAGTCAGTCA-1)
-                score = int(fr.score)  # number of cuts per fragment (e.g. 2)
-                colind_start = max(fr.start - tss_start, 0)
-                colind_end = min(fr.end - tss_start, n_features)  # ends are non-inclusive in bed
-                mx[rowind, colind_start:colind_end] += score
-            except:
-                pass
-
-    fragments.close()
-
-    anno = pd.DataFrame(
-        {"TSS_position": range(-extend_upstream, extend_downstream + 1)},
-    )
-    anno.index = anno.index.astype(str)
-
-    return AnnData(X=mx, obs=adata.obs, var=anno, dtype=int)
+    finally:
+        fragments.close()
 
 
 def _calculate_tss_score(data: AnnData, flank_size: int = 100, center_size: int = 1001):
