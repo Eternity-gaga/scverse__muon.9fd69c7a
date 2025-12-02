@@ -380,15 +380,38 @@ def rank_peaks_groups(
 #
 
 
-def _parse_motif_ids(filename: Optional[str] = None):
+def _parse_motif_ids(filename: Optional[str]=None):
+    """Parse motif metadata file into DataFrame with motif IDs as index.
+    
+    Parameters
+    ----------
+    filename : Optional[str]
+        Path to motif metadata file. If None, uses default JASPAR motif metadata.
+        
+    Returns
+    -------
+    pd.DataFrame
+        DataFrame with motif IDs as index and metadata columns.
+    """
     if filename is None:
-        # Use a file from the embedded JASPAR database
-        filename = io.BytesIO(pkgutil.get_data(__name__, "_ref/jaspar/motif_to_gene.txt"))
-    motifs = pd.read_csv(filename, sep="\t", header=None)
-    motifs.columns = ["motif_id", "tf_gene_name"]
-    motifs = motifs.set_index("motif_id")
-
-    return motifs
+        # Use default JASPAR motif metadata file
+        filename = os.path.join(os.path.dirname(__file__), "_ref/jaspar/motif_metadata.tsv")
+    
+    if not os.path.exists(filename):
+        raise FileNotFoundError(f"Motif metadata file not found at {filename}")
+    
+    # Read metadata file
+    df = pd.read_csv(filename, sep='\t')
+    
+    # Clean up data - strip whitespace from string columns
+    str_cols = df.select_dtypes(include=['object']).columns
+    df[str_cols] = df[str_cols].apply(lambda x: x.str.strip())
+    
+    # Set motif ID as index (assuming first column is motif ID)
+    if df.shape[1] > 0:
+        df = df.set_index(df.columns[0])
+    
+    return df
 
 
 def _parse_motif_matrices(
