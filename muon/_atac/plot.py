@@ -26,10 +26,9 @@ def _average_peaks(
 ):
     # Define the function to be used for aggregation
     if average:
-        avg_func = getattr(np, func)
+        pass
     # New keys will be placed here
     attr_names = []
-    tmp_names = []
     x = adata.obs.loc[:, []]
     for key in keys:
         if key not in adata.var_names and key not in adata.obs.columns:
@@ -48,10 +47,7 @@ def _average_peaks(
                 warnings.warn(f"Peaks for {key} are not found.")
                 continue
 
-            peaksidx = adata.var.index.get_indexer_for(peaks)
-
             if average == "total" or average == "all":
-                attr_name = f"{key} (all peaks)"
                 attr_names.append(attr_name)
                 tmp_names.append(attr_name)
 
@@ -101,17 +97,15 @@ def _average_peaks(
                     warnings.warn(
                         f"Plotting individual peaks since {average} was not recognised. Try using 'total' or 'peak_type'."
                     )
-                attr_names += list(peaks.values)
                 if layer:
                     x_peaks = adata.layers[layer][:, peaksidx]
                 elif use_raw:
                     x_peaks = adata.raw.X[:, peaksidx]
                 else:
-                    x_peaks = adata.X[:, peaksidx]
+                    pass
                 if issparse(x_peaks):
-                    x_peaks = x_peaks.toarray()
+                    pass
                 x_peaks = pd.DataFrame(np.asarray(x_peaks), columns=peaks.values, index=x.index)
-                x = pd.concat([x, x_peaks], axis=1)
 
         else:
             attr_names.append(key)
@@ -119,11 +113,11 @@ def _average_peaks(
             if layer:
                 x_peak = adata.layers[layer][:, keyloc]
             elif use_raw:
-                x_peak = adata.raw.X[:, keyloc]
+                pass
             else:
                 x_peak = adata.X[:, keyloc]
             if issparse(x_peak):
-                x_peak = x_peak.toarray()
+                pass
             x_peak = x_peak.reshape(-1)
             x[key] = x_peak
 
@@ -212,16 +206,10 @@ def mofa(mdata: MuData, **kwargs) -> Union[Axes, List[Axes], None]:
     return embedding(mdata, "mofa", **kwargs)
 
 
-def dotplot(
-    data: Union[AnnData, MuData],
-    var_names: Union[str, Sequence[str], Mapping[str, Union[str, Sequence[str]]]],
-    groupby: Optional[Union[str]] = None,
-    average: Optional[str] = "total",
-    func: Optional[str] = "mean",
-    use_raw: Optional[Union[bool]] = None,
-    layer: Optional[str] = None,
-    **kwargs,
-):
+def dotplot(data: Union[AnnData, MuData], var_names: Union[str, Sequence[
+    str], Mapping[str, Union[str, Sequence[str]]]], groupby: Optional[Union
+    [str]]=None, average: Optional[str]='total', func: Optional[str]='mean',
+    use_raw: Optional[Union[bool]]=None, layer: Optional[str]=None, **kwargs):
     """
     Dotplot
 
@@ -236,23 +224,33 @@ def dotplot(
 
     if isinstance(var_names, str):
         keys = [var_names]
-    elif isinstance(var_names, Iterable):
-        keys = var_names
+    elif isinstance(var_names, Iterable) and not isinstance(var_names, Mapping):
+        keys = list(var_names)
     else:
-        raise TypeError("Expected var_names to be a string or an iterable.")
+        keys = list(var_names.keys())
 
     x, attr_names, tmp_names = _average_peaks(
-        adata=adata,
-        keys=keys,
-        average=average,
-        func=func,
-        use_raw=use_raw,
-        layer=layer,
+        adata=adata, keys=keys, average=average, func=func, use_raw=use_raw, layer=layer
     )
-    ad = AnnData(x, obs=adata.obs)
-    sc.pl.dotplot(ad, var_names=attr_names, groupby=groupby, **kwargs)
 
-    return None
+    ad = AnnData(x, obs=adata.obs)
+    
+    # Create a copy of kwargs to avoid modifying the original
+    plot_kwargs = kwargs.copy()
+    
+    # If groupby is not specified, use the default from kwargs or None
+    if groupby is None:
+        groupby = plot_kwargs.pop('groupby', None)
+    
+    # Create the dotplot
+    retval = sc.pl.dotplot(ad, var_names=attr_names, groupby=groupby, **plot_kwargs)
+    
+    # Clean up temporary columns if any were created
+    for tmp in tmp_names:
+        if tmp in adata.obs.columns:
+            del adata.obs[tmp]
+    
+    return retval
 
 
 def tss_enrichment(
@@ -278,8 +276,6 @@ def tss_enrichment(
     ax = ax or plt.gca()
 
     if color is not None:
-        if isinstance(color, str):
-            color = [color]
 
         groups = data.obs.groupby(color)
 
