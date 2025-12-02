@@ -72,7 +72,8 @@ def read_10x_h5(filename: PathLike, extended: bool = True, *args, **kwargs) -> M
     return mdata
 
 
-def read_10x_mtx(path: PathLike, extended: bool = True, *args, **kwargs) -> MuData:
+def read_10x_mtx(path: PathLike, extended: bool=True, *args, **kwargs
+    ) ->MuData:
     """
     Read data from 10X Genomics-formatted files
     (matrix.mtx.gz, features.tsv.gz, barcodes.tsv.gz)
@@ -92,16 +93,34 @@ def read_10x_mtx(path: PathLike, extended: bool = True, *args, **kwargs) -> MuDa
             Perform extended functionality automatically such as
             locating peak annotation and fragments files.
     """
-
-    adata = sc.read_10x_mtx(path, gex_only=False, *args, **kwargs)
-
+    adata = sc.read_10x_mtx(path, *args, **kwargs)
+    
+    if extended:
+        # Check if features.tsv.gz has interval information (3rd column)
+        path_obj = Path(path)
+        if path_obj.is_file() and path_obj.name == "matrix.mtx.gz":
+            features_path = path_obj.parent / "features.tsv.gz"
+        else:
+            features_path = path_obj / "features.tsv.gz"
+            
+        if features_path.exists():
+            with open(features_path, "rb") as f:
+                first_line = f.readline().decode().strip().split('\t')
+                if len(first_line) >= 3:  # Has interval information
+                    intervals = []
+                    with open(features_path, "rb") as f:
+                        for line in f:
+                            parts = line.decode().strip().split('\t')
+                            if len(parts) >= 3:
+                                intervals.append(parts[2])
+                    if len(intervals) == adata.n_vars:
+                        adata.var["interval"] = intervals
+                        print(f"Added `interval` annotation for features from {features_path}")
+    
     mdata = MuData(adata)
-
-    # Patches sc.read_10x_h5 behaviour to:
-    # - attempt to add peak annotation
-    # - attempt to locate fragments file
+    
     if extended:
         if "atac" in mdata.mod:
             initialise_default_files(mdata, path)
-
+    
     return mdata
