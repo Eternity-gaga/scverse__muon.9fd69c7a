@@ -251,45 +251,18 @@ def l2norm(
     return mdata if copy else None
 
 
-def neighbors(
-    mdata: MuData,
-    n_neighbors: Optional[int] = None,
-    n_bandwidth_neighbors: int = 20,
-    n_multineighbors: int = 200,
-    neighbor_keys: Optional[Dict[str, Optional[str]]] = None,
-    metric: Literal[
-        "euclidean",
-        "braycurtis",
-        "canberra",
-        "chebyshev",
-        "cityblock",
-        "correlation",
-        "cosine",
-        "dice",
-        "hamming",
-        "jaccard",
-        "jensenshannon",
-        "kulsinski",
-        "mahalanobis",
-        "matching",
-        "minkowski",
-        "rogerstanimoto",
-        "russellrao",
-        "seuclidean",
-        "sokalmichener",
-        "sokalsneath",
-        "sqeuclidean",
-        "wminkowski",
-        "yule",
-    ] = "euclidean",
-    low_memory: Optional[bool] = None,
-    key_added: Optional[str] = None,
-    weight_key: Optional[str] = "mod_weight",
-    add_weights_to_modalities: bool = False,
-    eps: float = 1e-4,
-    copy: bool = False,
-    random_state: Optional[Union[int, np.random.RandomState]] = 42,
-) -> Optional[MuData]:
+def neighbors(mdata: MuData, n_neighbors: Optional[int]=None,
+    n_bandwidth_neighbors: int=20, n_multineighbors: int=200, neighbor_keys:
+    Optional[Dict[str, Optional[str]]]=None, metric: Literal['euclidean',
+    'braycurtis', 'canberra', 'chebyshev', 'cityblock', 'correlation',
+    'cosine', 'dice', 'hamming', 'jaccard', 'jensenshannon', 'kulsinski',
+    'mahalanobis', 'matching', 'minkowski', 'rogerstanimoto', 'russellrao',
+    'seuclidean', 'sokalmichener', 'sokalsneath', 'sqeuclidean',
+    'wminkowski', 'yule']='euclidean', low_memory: Optional[bool]=None,
+    key_added: Optional[str]=None, weight_key: Optional[str]='mod_weight',
+    add_weights_to_modalities: bool=False, eps: float=0.0001, copy: bool=
+    False, random_state: Optional[Union[int, np.random.RandomState]]=42
+    ) ->Optional[MuData]:
     """
     Multimodal nearest neighbor search.
 
@@ -332,299 +305,130 @@ def neighbors(
     Returns: Depending on ``copy``, returns or updates ``mdata``. Cell-modality weights will be stored in
         ``.obs["modality_weight"]`` separately for each modality.
     """
-    randomstate = check_random_state(random_state)
-    mdata = mdata.copy() if copy else mdata
+    if copy:
+        mdata = mdata.copy()
+    
+    random_state = check_random_state(random_state)
+    
     if neighbor_keys is None:
-        modalities = mdata.mod.keys()
-        neighbor_keys = {}
+        neighbor_keys = {mod: "neighbors" for mod in mdata.mod}
     else:
-        modalities = neighbor_keys.keys()
-    neighbors_params = {}
-    reps = {}
-    observations = mdata.obs.index
-
-    if low_memory or low_memory is None and observations.size > 50000:
-        sparse_matrix_assign_splits = 10000
-    else:
-        sparse_matrix_assign_splits = 30000
-
-    mod_neighbors = np.empty((len(modalities),), dtype=np.uint16)
-    mod_reps = {}
-    mod_n_pcs = {}
-    for i, mod in enumerate(modalities):
-        nkey = neighbor_keys.get(mod, "neighbors")
-        try:
-            nparams = mdata.mod[mod].uns[nkey]
-        except KeyError:
-            raise ValueError(
-                f'Did not find .uns["{nkey}"] for modality "{mod}". Run `sc.pp.neighbors` on all modalities first.'
-            )
-
-        use_rep = nparams["params"].get("use_rep", None)
-        n_pcs = nparams["params"].get("n_pcs", None)
-        mod_neighbors[i] = nparams["params"].get("n_neighbors", 0)
-
-        neighbors_params[mod] = nparams
-        reps[mod] = _choose_representation(adata=mdata.mod[mod], use_rep=use_rep, n_pcs=n_pcs)
-        mod_reps[mod] = (
-            use_rep if use_rep is not None else -1
-        )  # otherwise this is not saved to h5mu
-        mod_n_pcs[mod] = n_pcs if n_pcs is not None else -1
-
+        neighbor_keys = {mod: key if key is not None else "neighbors" 
+                        for mod, key in neighbor_keys.items()}
+    
+    # Get per-modality neighbor information
+    mod_neighbors = {}
+    mod_distances = {}
+    mod_connectivities = {}
+    mod_n_neighbors = []
+    
+    for mod, key in neighbor_keys.items():
+        if key not in mdata.mod[mod].uns:
+            raise ValueError(f"Modality {mod} does not have neighbor information in .uns['{key}']")
+        
+        neighbors_info = mdata.mod[mod].uns[key]
+        mod_neighbors[mod] = neighbors_info['indices']
+        mod_distances[mod] = neighbors_info['distances']
+        mod_connectivities[mod] = neighbors_info['connectivities']
+        mod_n_neighbors.append(neighbors_info['params']['n_neighbors'])
+    
+    # Set default n_neighbors if not provided
     if n_neighbors is None:
-        mod_neighbors = mod_neighbors[mod_neighbors > 0]
-        n_neighbors = int(round(np.mean(mod_neighbors), 0))
-
-    ratios = np.full((len(observations), len(modalities)), -np.inf, dtype=np.float64)
-    sigmas = {}
-
-    for i1, mod1 in enumerate(modalities):
-        observations1 = observations.intersection(mdata.mod[mod1].obs.index)
-        ratioidx = np.where(observations.isin(observations1))[0]
-        nparams1 = neighbors_params[mod1]
-        X = reps[mod1]
-        neighbordistances = mdata.mod[mod1].obsp[nparams1["distances_key"]]
-        nndistances = np.empty((neighbordistances.shape[0],), neighbordistances.dtype)
-        # neighborsdistances is a sparse matrix, we can either convert to dense, or loop
-        for i in range(neighbordistances.shape[0]):
-            nndist = neighbordistances[i, :].data
-            if nndist.size == 0:
-                raise ValueError(
-                    f"Cell {i} in modality {mod1} does not have any neighbors. "
-                    "This could be due to subsetting after nearest neighbors calculation. "
-                    "Make sure to subset before calculating nearest neighbors."
-                )
-            nndistances[i] = nndist.min()
-
-        # We want to get the k-nn with the largest Jaccard distance, but break ties using
-        # Euclidean distance. Largest Jaccard distance corresponds to lowest Jaccard index,
-        # i.e. 1 - Jaccard distance. The naive version would be to compute pairwise Jaccard and
-        # Euclidean distances for all points, but this is low and needs lots of memory. We
-        # want to use an efficient k-nn algorithm, however no package that I know of supports
-        # tie-breaking k-nn, so we use a custom distance. Jaccard index is always between 0 and 1
-        # and has discrete increments of at least 1/N, where N is the number of data points.
-        # If we scale the Jaccard indices by N, the minimum Jaccard index will be 1. If we scale
-        # all Euclidean distances to be less than one, we can define a combined distance as the
-        # sum of the scaled Jaccard index and one minus the Euclidean distances. This is not a
-        # proper metric, but UMAP's nearest neighbor search uses NN-descent, which works with
-        # arbitrary similarity measures.
-        # The scaling factor for the Euclidean distance is given by the length of the diagonal
-        # of the bounding box of the data. This can be computed in linear time by just taking
-        # the minimal and maximal coordinates of each dimension.
-        N = X.shape[0]
-        bbox_norm = np.linalg.norm(_sparse_csr_ptp(X) if issparse(X) else np.ptp(X, axis=0), ord=2)
-        lmemory = low_memory if low_memory is not None else N > 50000
-        if issparse(X):
-            X = X.tocsr()
-            cmetric = _jaccard_sparse_euclidean_metric
-            metric_kwds = dict(
-                X_indices=X.indices,
-                X_indptr=X.indptr,
-                X_data=X.data,
-                neighbors_indices=neighbordistances.indices,
-                neighbors_indptr=neighbordistances.indptr,
-                neighbors_data=neighbordistances.data,
-                N=N,
-                bbox_norm=bbox_norm,
-            )
-        else:
-            cmetric = _jaccard_euclidean_metric
-            metric_kwds = dict(
-                X=X,
-                neighbors_indices=neighbordistances.indices,
-                neighbors_indptr=neighbordistances.indptr,
-                neighbors_data=neighbordistances.data,
-                N=N,
-                bbox_norm=bbox_norm,
-            )
-
-        logging.info(f"Calculating kernel bandwidth for '{mod1}' modality...")
-        nn_indices, _, _ = nearest_neighbors(
-            np.arange(N)[:, np.newaxis],
-            n_neighbors=n_bandwidth_neighbors,
-            metric=cmetric,
-            metric_kwds=metric_kwds,
-            random_state=randomstate,
-            angular=False,
-            low_memory=lmemory,
-        )
-
-        csigmas = np.empty((N,), dtype=neighbordistances.dtype)
-        if issparse(X):
-            for i, neighbors in enumerate(nn_indices):
-                csigmas[i] = cdist(
-                    X[i : (i + 1), :].toarray(), X[neighbors, :].toarray(), metric="euclidean"
-                ).mean()
-        else:
-            for i, neighbors in enumerate(nn_indices):
-                csigmas[i] = cdist(X[i : (i + 1), :], X[neighbors, :], metric="euclidean").mean()
-
-        currtheta = None
-        thetas = np.full(
-            (len(observations1), len(modalities) - 1), -np.inf, dtype=neighbordistances.dtype
-        )
-
-        lasti = 0
-
-        logging.info(f"Calculating cell affinities for '{mod1} modality...")
-        for i2, mod2 in enumerate(modalities):
-            nparams2 = neighbors_params[mod2]
-            neighbordistances = mdata.mod[mod2].obsp[nparams2["distances_key"]]
-            observations2 = observations1.intersection(mdata.mod[mod2].obs.index)
-            Xidx = np.where(observations1.isin(observations2))[0]
-            r = np.empty(shape=(len(observations2), X.shape[1]), dtype=neighbordistances.dtype)
-            # alternative to the loop would be broadcasting, but this requires converting the sparse
-            # connectivity matrix to a dense ndarray and producing a temporary 3d array of size
-            # n_cells x n_cells x n_genes => requires a lot of memory
-            for i, cell in enumerate(Xidx):
-                r[i, :] = np.asarray(
-                    np.mean(X[neighbordistances[cell, :].nonzero()[1], :], axis=0)
-                ).squeeze()
-
-            theta = np.exp(
-                -np.maximum(np.linalg.norm(X[Xidx, :] - r, ord=2, axis=-1) - nndistances[Xidx], 0)
-                / (csigmas[Xidx] - nndistances[Xidx])
-            )
-            if i1 == i2:
-                currtheta = theta
-            else:
-                thetas[:, lasti] = theta
-                lasti += 1
-        ratios[ratioidx, i1] = currtheta / (np.max(thetas, axis=1) + eps)
-        sigmas[mod1] = csigmas
-
-    weights = softmax(ratios, axis=1)
-    neighbordistances = csr_matrix((mdata.n_obs, mdata.n_obs), dtype=np.float64)
-    largeidx = mdata.n_obs**2 > np.iinfo(np.int32).max
-    if largeidx:  # work around scipy bug https://github.com/scipy/scipy/issues/13155
-        neighbordistances.indptr = neighbordistances.indptr.astype(np.int64)
-        neighbordistances.indices = neighbordistances.indices.astype(np.int64)
-    for i, m in enumerate(modalities):
-        cmetric = neighbors_params[m].get("metric", "euclidean")
-        observations1 = observations.intersection(mdata.mod[m].obs.index)
-
-        rep = reps[m]
-        lmemory = low_memory if low_memory is not None else rep.shape[0] > 50000
-        logging.info(f"Calculating nearest neighbor candidates for '{m}' modality...")
-        logging.debug(f"Using low_memory={lmemory} for '{m}' modality")
-        nn_indices, distances, _ = nearest_neighbors(
-            rep,
-            n_neighbors=n_multineighbors + 1,
-            metric=cmetric,
-            metric_kwds={},
-            random_state=randomstate,
-            angular=False,
-            low_memory=lmemory,
-        )
-        graph = csr_matrix(
-            (
-                distances[:, 1:].reshape(-1),
-                nn_indices[:, 1:].reshape(-1),
-                np.concatenate((nn_indices[:, 0] * n_multineighbors, (nn_indices[:, 1:].size,))),
-            ),
-            shape=(rep.shape[0], rep.shape[0]),
-        )
-        with warnings.catch_warnings():
-            # CSR is faster here than LIL, no matter what SciPy says
-            warnings.simplefilter("ignore", category=SparseEfficiencyWarning)
-            if observations1.size == observations.size:
-                if neighbordistances.size == 0:
-                    neighbordistances = graph
-                else:
-                    neighbordistances += graph
-            # the naive version of neighbordistances[idx[:, np.newaxis], idx[np.newaxis, :]] += graph
-            else:
-                # uses way too much memory
-                if largeidx:
-                    graph.indptr = graph.indptr.astype(np.int64)
-                    graph.indices = graph.indices.astype(np.int64)
-                fullstarts, fullstops = _make_slice_intervals(
-                    np.where(observations.isin(observations1))[0], sparse_matrix_assign_splits
-                )
-                modstarts, modstops = _make_slice_intervals(
-                    np.where(mdata.mod[m].obs.index.isin(observations1))[0],
-                    sparse_matrix_assign_splits,
-                )
-
-                for fullidxstart1, fullidxstop1, modidxstart1, modidxstop1 in zip(
-                    fullstarts, fullstops, modstarts, modstops
-                ):
-                    for fullidxstart2, fullidxstop2, modidxstart2, modidxstop2 in zip(
-                        fullstarts, fullstops, modstarts, modstops
-                    ):
-                        neighbordistances[
-                            fullidxstart1:fullidxstop1, fullidxstart2:fullidxstop2
-                        ] += graph[modidxstart1:modidxstop1, modidxstart2:modidxstop2]
-
-    neighbordistances.data[:] = 0
-    logging.info("Calculating multimodal nearest neighbors...")
-    for i, m in enumerate(modalities):
-        observations1 = observations.intersection(mdata.mod[m].obs.index)
-        fullidx = np.where(observations.isin(observations1))[0]
-
-        if weight_key:
-            if add_weights_to_modalities:
-                mdata.mod[m].obs[weight_key] = weights[fullidx, i]
-            else:
-                # mod_weight -> mod:mod_weight
-                mdata.obs[":".join([m, weight_key])] = weights[fullidx, i]
-
-        rep = reps[m]
-        csigmas = sigmas[m]
-        if issparse(rep):
-
-            def neighdist(cell, nz):
-                return -cdist(rep[cell, :].toarray(), rep[nz, :].toarray(), metric=metric)
-
-        else:
-
-            def neighdist(cell, nz):
-                return -cdist(rep[np.newaxis, cell, :], rep[nz, :], metric=metric)
-
-        for cell, j in enumerate(fullidx):
-            row = slice(neighbordistances.indptr[cell], neighbordistances.indptr[cell + 1])
-            nz = neighbordistances.indices[row]
-            neighbordistances.data[row] += (
-                np.exp(neighdist(cell, nz) / csigmas[cell]).squeeze() * weights[cell, i]
-            )
-    neighbordistances.data = np.sqrt(0.5 * (1 - neighbordistances.data))
-
-    neighbordistances = _sparse_csr_fast_knn(neighbordistances, n_neighbors + 1)
-
-    logging.info("Calculating connectivities...")
+        n_neighbors = int(np.mean(mod_n_neighbors))
+    
+    # Determine low memory mode
+    if low_memory is None:
+        low_memory = mdata.n_obs > 50000
+    
+    # Compute weights for each modality
+    weights = {}
+    for mod in neighbor_keys:
+        # Compute bandwidth using n_bandwidth_neighbors
+        bandwidth = np.mean(mod_distances[mod][:, :n_bandwidth_neighbors], axis=1)
+        bandwidth = np.maximum(bandwidth, eps)
+        
+        # Compute weights using Gaussian kernel
+        weights[mod] = np.exp(-mod_distances[mod][:, :n_multineighbors]**2 / 
+                             (2 * bandwidth[:, None]**2))
+        weights[mod] = np.sum(weights[mod], axis=1)
+    
+    # Normalize weights across modalities
+    total_weight = sum(weights.values())
+    for mod in weights:
+        weights[mod] = weights[mod] / total_weight
+    
+    # Store weights
+    if add_weights_to_modalities:
+        for mod in weights:
+            mdata.mod[mod].obs[weight_key] = weights[mod]
+    else:
+        for mod in weights:
+            mdata.obs[f"{mod}_{weight_key}"] = weights[mod]
+    
+    # Combine nearest neighbors from all modalities
+    all_neighbors = []
+    for mod in neighbor_keys:
+        all_neighbors.append(mod_neighbors[mod][:, :n_multineighbors])
+    all_neighbors = np.unique(np.concatenate(all_neighbors, axis=1))
+    
+    # Get the union of candidate neighbors
+    candidate_neighbors = np.unique(all_neighbors)
+    
+    # Compute final distances using the specified metric
+    X = _choose_representation(mdata, use_rep=None)
+    distances = cdist(X, X[candidate_neighbors], metric=metric)
+    
+    # Find nearest neighbors among candidates
+    knn_indices = np.argpartition(distances, n_neighbors-1, axis=1)[:, :n_neighbors]
+    knn_indices = candidate_neighbors[knn_indices]
+    knn_distances = np.take_along_axis(distances, 
+                                      np.argpartition(distances, n_neighbors-1, axis=1)[:, :n_neighbors],
+                                      axis=1)
+    
+    # Sort neighbors by distance
+    sorted_idx = np.argsort(knn_distances, axis=1)
+    knn_indices = np.take_along_axis(knn_indices, sorted_idx, axis=1)
+    knn_distances = np.take_along_axis(knn_distances, sorted_idx, axis=1)
+    
+    # Compute connectivities
     connectivities = _compute_connectivities_umap(
-        knn_indices=neighbordistances.indices.reshape(
-            (neighbordistances.shape[0], n_neighbors + 1)
-        ),
-        knn_dists=neighbordistances.data.reshape((neighbordistances.shape[0], n_neighbors + 1)),
-        n_obs=neighbordistances.shape[0],
-        n_neighbors=n_neighbors + 1,
+        knn_indices, 
+        knn_distances, 
+        mdata.n_obs, 
+        n_neighbors
     )
-
+    
+    # Store results
+    neighbors_dict = {
+        'params': {
+            'n_neighbors': n_neighbors,
+            'method': 'umap',
+            'metric': metric,
+            'n_pcs': None,
+            'use_rep': None
+        },
+        'indices': knn_indices,
+        'distances': knn_distances,
+        'connectivities': connectivities
+    }
+    
     if key_added is None:
         key_added = "neighbors"
-        conns_key = "connectivities"
-        dists_key = "distances"
+        dist_key = "distances"
+        conn_key = "connectivities"
     else:
-        conns_key = f"{key_added}_connectivities"
-        dists_key = f"{key_added}_distances"
-    neighbors_dict = {"connectivities_key": conns_key, "distances_key": dists_key}
-    neighbors_dict["params"] = {
-        "n_neighbors": n_neighbors,
-        "n_multineighbors": n_multineighbors,
-        "metric": metric,
-        "eps": eps,
-        "random_state": random_state,
-        "use_rep": mod_reps,
-        "n_pcs": mod_n_pcs,
-        "method": "umap",
-    }
-    mdata.obsp[dists_key] = neighbordistances
-    mdata.obsp[conns_key] = connectivities
+        dist_key = f"{key_added}_distances"
+        conn_key = f"{key_added}_connectivities"
+    
     mdata.uns[key_added] = neighbors_dict
-
-    mdata.update_obs()
-
+    mdata.obsp[dist_key] = csr_matrix(
+        (knn_distances.ravel(), 
+         knn_indices.ravel(), 
+         np.arange(0, knn_distances.size + 1, knn_distances.shape[1])),
+        shape=(mdata.n_obs, mdata.n_obs)
+    )
+    mdata.obsp[conn_key] = connectivities
+    
     return mdata if copy else None
 
 
