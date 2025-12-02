@@ -1296,9 +1296,6 @@ def umap(
             neighbors_key=neighbors_key,
         )
 
-    if neighbors_key is None:
-        neighbors_key = "neighbors"
-
     try:
         neighbors = mdata.uns[neighbors_key]
     except KeyError:
@@ -1328,8 +1325,6 @@ def umap(
         rep[idx, nfeatures:cnfeatures] = crep.toarray() if issparse(crep) else crep
         if np.sum(idx) < rep.shape[0]:
             imputed = crep.mean(axis=0)
-            if issparse(crep):
-                imputed = np.asarray(imputed).squeeze()
             rep[~idx, nfeatures : crep.shape[1]] = imputed
         nfeatures = cnfeatures
     adata = AnnData(X=rep, obs=mdata.obs)
