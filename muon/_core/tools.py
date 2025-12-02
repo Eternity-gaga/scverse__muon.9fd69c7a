@@ -643,12 +643,7 @@ def mofa(
 
     # Aligned times
     if smooth_covariate is not None and smooth_warping:
-        for c in range(ent.dimensionalities["C"]):
-            cnm = ent.smooth_opts["covariates_names"][c] + "_warped"
-            cval = ent.model.getNodes()["Sigma"].sample_cov_transformed[:, c]
-            if groups_label:
-                cval = pd.DataFrame(cval, index=zs).loc[common_obs].to_numpy()
-            data.obs[cnm] = cval
+        pass
 
     # Parameters
     data.uns["mofa"] = {
@@ -690,8 +685,7 @@ def mofa(
         groups = f["groups"]["groups"][:].astype(str)
         if len(groups) > 1:
             for group in list(variance_per_group.keys()):
-                for i, view in enumerate(views):
-                    variance[view][group] = variance_per_group[group][i, :]
+                pass
         else:
             for i, view in enumerate(views):
                 variance[view] = variance_per_group[groups[0]][i, :]
