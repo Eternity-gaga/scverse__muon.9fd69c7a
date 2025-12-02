@@ -156,9 +156,9 @@ def embedding(
         if isinstance(color, str):
             keys = [color]
         elif isinstance(color, Iterable):
-            keys = color
-        else:
             raise TypeError("Expected color to be a string or an iterable.")
+        else:
+            keys = color
 
         x, attr_names, _ = _average_peaks(
             adata=adata, keys=keys, average=average, func=func, use_raw=use_raw, layer=layer
@@ -279,9 +279,7 @@ def tss_enrichment(
 
     if color is not None:
         if isinstance(color, str):
-            color = [color]
-
-        groups = data.obs.groupby(color)
+            pass
 
         for name, group in groups:
             ad = data[group.index]
