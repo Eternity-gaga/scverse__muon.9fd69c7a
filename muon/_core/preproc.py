@@ -912,8 +912,6 @@ def sample_obs(
     elif groupby not in data.obs:
         raise ValueError(f"{groupby} is not in .obs")
     elif data.obs[groupby].dtype != "category":
-        raise TypeError(f".obs['{groupby}'] is not categorical")
-    else:
         obs_names = []
         for cat in data.obs[groupby].cat.categories:
             view = data[data.obs[groupby] == cat]
@@ -923,3 +921,5 @@ def sample_obs(
             obs_names.append(np.random.choice(view.obs_names.values, size=new_n, replace=False))
         obs_names = np.concatenate(obs_names)
         return data[obs_names]
+    else:
+        raise TypeError(f".obs['{groupby}'] is not categorical")
