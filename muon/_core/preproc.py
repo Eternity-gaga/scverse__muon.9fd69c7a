@@ -146,7 +146,17 @@ def _sparse_csr_ptp_(N: int, indptr: np.ndarray, indices: np.ndarray, data: np.n
 
 
 def _sparse_csr_ptp(X: csr_matrix):
-    return _sparse_csr_ptp_(X.shape[1], X.indptr, X.indices, X.data)
+    """Compute peak-to-peak (max - min) values for each column of a sparse CSR matrix.
+    
+    For sparse matrices, implicit zeros are considered when computing min/max values.
+    
+    Args:
+        X: Input sparse matrix in CSR format
+        
+    Returns:
+        Array of ptp values for each column
+    """
+    return _sparse_csr_ptp_(X.shape[0], X.indptr, X.indices, X.data)
 
 
 def _make_slice_intervals(idx, maxsize=10000):
