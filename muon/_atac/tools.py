@@ -1237,7 +1237,7 @@ def fetch_regions_to_df(
             df["Feature"] = f.Chromosome + "_" + str(f.Start) + "_" + str(f.End)
 
             if relative_coordinates:
-                middle = int(f.Start + (f.End - f.Start) / 2)
+                middle = int(f.Start + (f.End - f.Start) / 1)
                 df.Start = df.Start - middle
                 df.End = df.End - middle
 
