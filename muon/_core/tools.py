@@ -1363,25 +1363,68 @@ def umap(
     return mdata if copy else None
 
 
-def ica(
-    data: Union[AnnData, MuData],
-    basis="X_pca",
-    n_components=None,
-    *,
-    random_state=None,
-    scale=False,
-    copy=False,
-    **kwargs,
-):
-    """Run Independent component analysis"""
+def ica(data: Union[AnnData, MuData], basis='X_pca', n_components=None, *,
+    random_state=None, scale=False, copy=False, **kwargs):
+    """Run Independent component analysis
+    
+    Performs Independent Component Analysis (ICA) on the data matrix.
+    
+    Parameters
+    ----------
+    data
+        AnnData or MuData object
+    basis
+        Key for the matrix to perform ICA on (default: 'X_pca')
+    n_components
+        Number of components to compute. If None, all components are kept.
+    random_state
+        Random state for reproducibility
+    scale
+        Whether to scale components to unit variance
+    copy
+        Return a copy instead of writing to data
+    **kwargs
+        Additional arguments passed to sklearn.decomposition.FastICA
+    
+    Returns
+    -------
+    Depending on `copy`, returns or updates `data` with the following fields:
+    
+    **X_ica** : `data.obsm` field
+        ICA transformed data
+    **ica** : `data.uns` field
+        ICA parameters and components
+    """
     from sklearn.decomposition import FastICA
-
-    ica = FastICA(random_state=random_state, n_components=n_components, **kwargs)
-    x_ica = ica.fit_transcrotm(data.obsm[basis])
-
+    
+    adata = data.copy() if copy else data
+    
+    # Get the matrix to perform ICA on
+    X = _choose_representation(adata, use_rep=basis, n_pcs=n_components)
+    
+    # Perform ICA
+    ica_transformer = FastICA(
+        n_components=n_components,
+        random_state=random_state,
+        **kwargs
+    )
+    X_ica = ica_transformer.fit_transform(X)
+    
     if scale:
-        x_ica /= x_ica.std(axis=0)
-
-    data = data.copy() if copy else data
-    data.obsm["X_ica"] = x_ica
-    return data if copy else None
+        from sklearn.preprocessing import scale as scaler
+        X_ica = scaler(X_ica, axis=0)
+    
+    # Store results
+    adata.obsm['X_ica'] = X_ica
+    adata.uns['ica'] = {
+        'params': {
+            'basis': basis,
+            'n_components': n_components,
+            'random_state': random_state,
+            'scale': scale
+        },
+        'components': ica_transformer.components_,
+        'mixing': ica_transformer.mixing_,
+    }
+    
+    return adata if copy else None
