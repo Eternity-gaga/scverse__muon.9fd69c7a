@@ -423,35 +423,12 @@ def mofa(
             "MOFA+ is not available. Install MOFA+ from PyPI (`pip install mofapy2`) or from GitHub (`pip install git+https://github.com/bioFAM/MOFA2`)"
         )
 
-    if isinstance(data, AnnData):
-        logging.info("Wrapping an AnnData object into an MuData container")
-        mdata = MuData(data)
-        # Modality name is used as a prefix by default
-        mdata.obs = data.obs
-    elif isinstance(data, MuData):
-        mdata = data
-    else:
-        raise TypeError("Expected an MuData object")
-
     if outfile is None:
         outfile = os.path.join("/tmp", "mofa_{}.hdf5".format(strftime("%Y%m%d-%H%M%S")))
 
     if use_var and use_var not in data.var.columns:
         warn(f"There is no column {use_var} in the provided object")
         use_var = None
-    if isinstance(data, MuData):
-        common_obs = reduce(np.intersect1d, [v.obs_names.values for k, v in mdata.mod.items()])
-        if len(common_obs) != mdata.n_obs:
-            if not use_obs:
-                raise IndexError(
-                    "Not all the observations are the same across modalities. Please run `mdata.intersect_obs()` to subset the data or devise a strategy with `use_obs` ('union' or 'intersection')"
-                )
-            elif use_obs not in ["union", "intersection"]:
-                raise ValueError(
-                    f"Expected `use_obs` argument to be 'union' or 'intersection', not '{use_obs}'"
-                )
-        else:
-            use_obs = None
 
     ent = entry_point()
 
@@ -585,18 +562,6 @@ def mofa(
     logging.info(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Running the model...")
     ent.run()
 
-    if (
-        smooth_kwargs is not None
-        and "new_values" in smooth_kwargs
-        and smooth_kwargs["new_values"]
-        and smooth_covariate
-    ):
-        logging.info(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Interpolating factors...")
-        new_values = np.array(smooth_kwargs["new_values"])
-        if new_values.ndim == 1:
-            new_values = new_values.reshape(-1, 1)
-        ent.predict_factor(new_covariates=new_values)
-
     logging.info(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Saving the model...")
     ent.save(
         outfile, save_data=save_data, save_parameters=save_parameters, expectations=expectations
@@ -615,24 +580,16 @@ def mofa(
         zs = np.concatenate([v[:] for k, v in f["samples"].items()], axis=0).astype(str)
 
     if use_obs and use_obs == "intersection":  # data is MuData and common_obs is available
-        if groups_label:
-            z = pd.DataFrame(z, index=zs).loc[common_obs].to_numpy()
         # Set factor values outside of the obs intersection to nan
         data.obsm["X_mofa"] = np.empty(shape=(data.n_obs, z.shape[1]))
         data.obsm["X_mofa"][:] = np.nan
         # Samples
         data.obsm["X_mofa"][data.obs.index.isin(common_obs)] = z
     else:
-        if groups_label:
-            z = pd.DataFrame(z, index=zs).loc[mdata.obs.index.values].to_numpy()
         data.obsm["X_mofa"] = z
 
     # Weights
     expectations_w = f["expectations"]["W"]
-    if hasattr(data, "mod"):
-        w = np.concatenate([expectations_w[m][:, :] for m in data.mod], axis=1).T
-    else:
-        w = expectations_w["data"][:, :].T
 
     if use_var:
         # Set the weights of features that were not used to zero
@@ -640,15 +597,6 @@ def mofa(
         data.varm["LFs"][data.var[use_var].astype(bool)] = w
     else:
         data.varm["LFs"] = w
-
-    # Aligned times
-    if smooth_covariate is not None and smooth_warping:
-        for c in range(ent.dimensionalities["C"]):
-            cnm = ent.smooth_opts["covariates_names"][c] + "_warped"
-            cval = ent.model.getNodes()["Sigma"].sample_cov_transformed[:, c]
-            if groups_label:
-                cval = pd.DataFrame(cval, index=zs).loc[common_obs].to_numpy()
-            data.obs[cnm] = cval
 
     # Parameters
     data.uns["mofa"] = {
@@ -700,11 +648,6 @@ def mofa(
         warn("Cannot save variance estimates")
 
     f.close()
-
-    if copy:
-        return data
-    else:
-        print("Saved MOFA embeddings in .obsm['X_mofa'] slot and their loadings in .varm['LFs'].")
 
     return None
 
