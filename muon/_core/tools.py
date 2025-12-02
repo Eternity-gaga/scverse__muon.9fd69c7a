@@ -851,15 +851,41 @@ def snf(
         return x
 
     def _dominateset(x, k=20):
-        def _zero(arr):
-            if k >= len(arr):
-                raise ValueError("'n_neighbors' seems to be too high.")
-            arr = arr.copy()
-            arr[np.argsort(arr)[: (len(arr) - k)]] = 0
-            return arr
-
-        x = np.apply_along_axis(_zero, 0, x)
-        return x / x.sum(axis=1)
+        """Keep only the top k neighbors for each node in the similarity matrix.
+    
+        Parameters
+        ----------
+        x : array-like
+            Input similarity matrix
+        k : int, optional
+            Number of top neighbors to keep, by default 20
+        
+        Returns
+        -------
+        array-like
+            Modified similarity matrix with only top k neighbors kept
+        """
+        if issparse(x):
+            x = x.tocsr()
+            n = x.shape[0]
+            for i in range(n):
+                row = x.getrow(i).toarray().flatten()
+                idx = np.argpartition(row, -k)[-k:]
+                mask = np.zeros_like(row, dtype=bool)
+                mask[idx] = True
+                row[~mask] = 0
+                x[i,:] = row
+            return x
+        else:
+            n = x.shape[0]
+            for i in range(n):
+                row = x[i,:]
+                idx = np.argpartition(row, -k)[-k:]
+                mask = np.zeros_like(row, dtype=bool)
+                mask[idx] = True
+                row[~mask] = 0
+                x[i,:] = row
+            return x
 
     for i in range(len(wall)):
         wall[i] = _normalize(wall[i])
