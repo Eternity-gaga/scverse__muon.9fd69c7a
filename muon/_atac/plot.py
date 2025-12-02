@@ -230,16 +230,16 @@ def dotplot(
     if isinstance(data, AnnData):
         adata = data
     elif isinstance(data, MuData):
-        adata = data.mod["atac"]
-    else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
+    else:
+        adata = data.mod["atac"]
 
     if isinstance(var_names, str):
         keys = [var_names]
     elif isinstance(var_names, Iterable):
-        keys = var_names
-    else:
         raise TypeError("Expected var_names to be a string or an iterable.")
+    else:
+        keys = var_names
 
     x, attr_names, tmp_names = _average_peaks(
         adata=adata,
@@ -278,6 +278,8 @@ def tss_enrichment(
     ax = ax or plt.gca()
 
     if color is not None:
+        _tss_enrichment_single(data, ax)
+    else:
         if isinstance(color, str):
             color = [color]
 
@@ -286,8 +288,6 @@ def tss_enrichment(
         for name, group in groups:
             ad = data[group.index]
             _tss_enrichment_single(ad, ax, label=name)
-    else:
-        _tss_enrichment_single(data, ax)
 
     # TODO Not sure how to best deal with plot returning/showing
     ax.set_title(title)
