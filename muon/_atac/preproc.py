@@ -13,17 +13,10 @@ from scanpy._utils import view_to_actual
 # Computational methods for preprocessing
 
 
-def tfidf(
-    data: Union[AnnData, MuData],
-    log_tf: bool = True,
-    log_idf: bool = True,
-    log_tfidf: bool = False,
-    scale_factor: Union[int, float] = 1e4,
-    inplace: bool = True,
-    copy: bool = False,
-    from_layer: Optional[str] = None,
-    to_layer: Optional[str] = None,
-):
+def tfidf(data: Union[AnnData, MuData], log_tf: bool=True, log_idf: bool=
+    True, log_tfidf: bool=False, scale_factor: Union[int, float]=10000.0,
+    inplace: bool=True, copy: bool=False, from_layer: Optional[str]=None,
+    to_layer: Optional[str]=None):
     """
     Transform peak counts with TF-IDF (Term Frequency - Inverse Document Frequency).
 
@@ -59,74 +52,61 @@ def tfidf(
             instead of AnnData.X used by default.
             Not compatible with inplace=False.
     """
+    if not inplace and copy:
+        raise ValueError("Cannot use copy=True with inplace=False")
+    if not inplace and to_layer is not None:
+        raise ValueError("Cannot use to_layer with inplace=False")
+    
     if isinstance(data, AnnData):
         adata = data
     elif isinstance(data, MuData) and "atac" in data.mod:
         adata = data.mod["atac"]
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
-
-    if log_tfidf and (log_tf or log_idf):
-        raise AttributeError(
-            "When returning log(TF*IDF), \
-            applying neither log(TF) nor log(IDF) is possible."
-        )
-
-    if copy and not inplace:
-        raise ValueError("`copy=True` cannot be used with `inplace=False`.")
-
-    if to_layer is not None and not inplace:
-        raise ValueError(f"`to_layer='{str(to_layer)}'` cannot be used with `inplace=False`.")
-
+    
     if copy:
         adata = adata.copy()
-
-    view_to_actual(adata)
-
-    counts = adata.X if from_layer is None else adata.layers[from_layer]
-
-    # Check before the computation
-    if to_layer is not None and to_layer in adata.layers:
-        warn(f"Existing layer '{str(to_layer)}' will be overwritten")
-
-    if issparse(counts):
-        n_peaks = np.asarray(counts.sum(axis=1)).reshape(-1)
-        n_peaks = dia_matrix((1.0 / n_peaks, 0), shape=(n_peaks.size, n_peaks.size))
-        # This prevents making TF dense
-        tf = np.dot(n_peaks, counts)
-    else:
-        n_peaks = np.asarray(counts.sum(axis=1)).reshape(-1, 1)
-        tf = adata.X / n_peaks
-
-    if scale_factor is not None and scale_factor != 0 and scale_factor != 1:
-        tf = tf * scale_factor
+    
+    # Get the count matrix
+    X = adata.layers[from_layer] if from_layer is not None else adata.X
+    
+    # Convert to sparse matrix if not already
+    if not issparse(X):
+        X = csr_matrix(X)
+    
+    # Calculate TF (term frequency)
+    tf = X.astype(np.float64)
+    tf = tf.multiply(1 / tf.sum(axis=1))
+    
+    # Calculate IDF (inverse document frequency)
+    n_cells = X.shape[0]
+    df = np.array(X.astype(bool).sum(axis=0)).flatten()
+    idf = np.log(n_cells / (df + 1)) + 1
+    
+    # Apply log transformations
     if log_tf:
-        tf = np.log1p(tf)
-
-    idf = np.asarray(adata.shape[0] / adata.X.sum(axis=0)).reshape(-1)
+        tf.data = np.log(tf.data) + 1
     if log_idf:
-        idf = np.log1p(idf)
-
-    if issparse(tf):
-        idf = dia_matrix((idf, 0), shape=(idf.size, idf.size))
-        tf_idf = np.dot(tf, idf)
-    else:
-        tf_idf = np.dot(csr_matrix(tf), csr_matrix(np.diag(idf)))
-
+        idf = np.log(idf)
+    
+    # Calculate TF-IDF
+    tfidf_matrix = tf.multiply(idf)
+    
     if log_tfidf:
-        tf_idf = np.log1p(tf_idf)
-
-    res = np.nan_to_num(tf_idf, nan=0.0)
-    if not inplace:
-        return res
-
+        if log_tf or log_idf:
+            raise ValueError("log_tfidf can only be True when both log_tf and log_idf are False")
+        tfidf_matrix.data = np.log(tfidf_matrix.data)
+    
+    # Scale the matrix
+    tfidf_matrix = tfidf_matrix * scale_factor
+    
+    # Store the result
     if to_layer is not None:
-        adata.layers[to_layer] = res
+        adata.layers[to_layer] = tfidf_matrix
     else:
-        adata.X = res
-
-    if copy:
-        return adata
+        adata.X = tfidf_matrix
+    
+    return adata if copy else None
 
 
 def binarize(data: Union[AnnData, MuData]):
