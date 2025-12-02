@@ -641,20 +641,14 @@ def intersect_obs(mdata: MuData):
     mdata: MuData
             MuData object
     """
-
-    if mdata.isbacked:
-        warnings.warn(
-            "MuData object is backed. It might be required to re-read the object with `backed=False` to make the intersection work."
-        )
-
-    common_obs = reduce(np.intersect1d, [m.obs_names for m in mdata.mod.values()])
-
-    for mod in mdata.mod:
-        filter_obs(mdata.mod[mod], common_obs)
-
-    mdata.update_obs()
-
-    return
+    # Get observation names from all modalities
+    obs_sets = [set(mod.obs_names) for mod in mdata.mod.values()]
+    
+    # Find intersection of all observation sets
+    common_obs = set.intersection(*obs_sets)
+    
+    # Filter the MuData object to only include common observations
+    filter_obs(mdata, list(common_obs))
 
 
 # Utility functions: filtering observations
