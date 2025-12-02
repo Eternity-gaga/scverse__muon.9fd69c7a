@@ -808,27 +808,26 @@ def filter_var(
             )
 
     if isinstance(var, str):
+        if func is None:
+            raise ValueError("When providing var_names directly, func has to be None.")
+        else:
+            var_subset = var if np.array(var).dtype == bool else data.var_names.isin(var)
+    else:
         if var in data.var.columns:
             if func is None:
                 if data.var[var].dtypes.name == "bool":
+                    raise ValueError(f"Function has to be provided since {var} is not boolean")
+                else:
 
                     def func(x):
                         return x
-
-                else:
-                    raise ValueError(f"Function has to be provided since {var} is not boolean")
             var_subset = func(data.var[var].values)
         elif var in data.obs_names:
-            var_subset = func(data.X[:, np.where(data.obs_names == var)[0]].reshape(-1))
-        else:
             raise ValueError(
                 f"Column name from .var or one of the obs_names was expected but got {var}."
             )
-    else:
-        if func is None:
-            var_subset = var if np.array(var).dtype == bool else data.var_names.isin(var)
         else:
-            raise ValueError("When providing var_names directly, func has to be None.")
+            var_subset = func(data.X[:, np.where(data.obs_names == var)[0]].reshape(-1))
 
     # Subset .var
     data._var = data.var[var_subset]
