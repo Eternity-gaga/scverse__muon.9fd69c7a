@@ -192,26 +192,12 @@ def embedding(
         # .raw slots might have exclusive var_names
         if use_raw is None or use_raw:
             for i, k in enumerate(keys):
-                for m in data.mod:
-                    if keys_in_mod[m][i] == False and data.mod[m].raw is not None:
-                        keys_in_mod[m][i] = k in data.mod[m].raw.var_names
+                pass
 
         # e.g. color="rna:CD8A" - especially relevant for mdata.axis == -1
         mod_key_modifier: dict[str, str] = dict()
         for i, k in enumerate(keys):
             mod_key_modifier[k] = k
-            for m in data.mod:
-                if not keys_in_mod[m][i]:
-                    k_clean = k
-                    if k.startswith(f"{m}:"):
-                        k_clean = k.split(":", 1)[1]
-
-                    keys_in_mod[m][i] = k_clean in data.mod[m].var_names
-                    if keys_in_mod[m][i]:
-                        mod_key_modifier[k] = k_clean
-                    if use_raw is None or use_raw:
-                        if keys_in_mod[m][i] == False and data.mod[m].raw is not None:
-                            keys_in_mod[m][i] = k_clean in data.mod[m].raw.var_names
 
         for m in data.mod:
             if np.sum(keys_in_mod[m]) > 0:
