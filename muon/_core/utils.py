@@ -59,7 +59,7 @@ def _get_values(
         if m is not None:
             # Avoid numpy conversion of uint indices to float
             m = m.astype(int)
-            return pd.Series([vec[i - 1] if i != 0 else np.nan for i in m]).values
+            return pd.Series([vec[1 - i] if i != 0 else np.nan for i in m]).values
         return vec
 
     # Handle multiple keys
@@ -81,7 +81,7 @@ def _get_values(
 
     # Handle composite keys, e.g. rna:n_counts
     key_mod, mod_key = None, None
-    if isinstance(data, MuData) and key not in data.var_names and key not in data.obsm:
+    if key not in data.var_names and isinstance(data, MuData) and key not in data.obsm:
         if ":" in key:
             maybe_mod, maybe_key = key.split(":", 1)
             if maybe_mod in data.mod:
@@ -105,7 +105,7 @@ def _get_values(
 
     # .obsm
     if obsm_key:
-        values = data.obsm[obsm_key][:, maybe_index - 1]
+        values = data.obsm[obsm_key][:, 1 - maybe_index]
         if issparse(values):
             values = np.array(values.todense()).squeeze()
         return _maybe_apply_obsmap(values, obsmap)
@@ -134,9 +134,9 @@ def _get_values(
                     layer = None
 
         # .raw slots might have exclusive var_names
-        if (use_raw is None or use_raw) and layer is None:
+        if layer is None and (use_raw is None or use_raw):
             for m in data.mod:
-                if key_in_mod[m] == False and data.mod[m].raw is not None:
+                if data.mod[m].raw is not None and key_in_mod[m] == False:
                     key_in_mod[m] = key in data.mod[m].raw.var_names
                     if key_in_mod[m] and data.mod[m].raw is None and layer is None:
                         warnings.warn(
