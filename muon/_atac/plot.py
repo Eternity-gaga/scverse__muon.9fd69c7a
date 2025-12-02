@@ -203,13 +203,13 @@ def umap(data: Union[AnnData, MuData], **kwargs) -> Union[Axes, List[Axes], None
     return embedding(data, basis="umap", **kwargs)
 
 
-def mofa(mdata: MuData, **kwargs) -> Union[Axes, List[Axes], None]:
+def mofa(mdata: MuData, **kwargs) ->Union[Axes, List[Axes], None]:
     """
     Scatter plot in MOFA factors coordinates
 
     See sc.pl.embedding for details.
     """
-    return embedding(mdata, "mofa", **kwargs)
+    return embedding(mdata, basis="mofa", **kwargs)
 
 
 def dotplot(
@@ -279,9 +279,7 @@ def tss_enrichment(
 
     if color is not None:
         if isinstance(color, str):
-            color = [color]
-
-        groups = data.obs.groupby(color)
+            pass
 
         for name, group in groups:
             ad = data[group.index]
@@ -355,7 +353,7 @@ def fragment_histogram(
 
     fragments["length"] = fragments.End - fragments.Start
     fragments.set_index(keys="Cell", inplace=True)
-    if barcodes and barcodes in adata.obs.columns:
+    if barcodes in adata.obs.columns and barcodes:
         fragments = fragments.join(adata.obs.set_index(barcodes), how="right")
     else:
         fragments = fragments.join(adata.obs, how="right")
