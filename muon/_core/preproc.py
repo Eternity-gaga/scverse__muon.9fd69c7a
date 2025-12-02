@@ -878,12 +878,8 @@ def filter_var(
 # Subsampling observations
 
 
-def sample_obs(
-    data: Union[AnnData, MuData],
-    frac: float = 0.1,
-    groupby: Optional[str] = None,
-    min_n: Optional[int] = None,
-):
+def sample_obs(data: Union[AnnData, MuData], frac: float=0.1, groupby:
+    Optional[str]=None, min_n: Optional[int]=None):
     """
     Return an object with some of the observations (subsampling).
 
@@ -903,23 +899,37 @@ def sample_obs(
 
     Returns a view of the data.
     """
+    if frac <= 0 or frac > 1:
+        raise ValueError("frac must be between 0 and 1")
+    
     if groupby is None:
-        new_n = np.ceil(data.n_obs * frac).astype(int)
-        if min_n is not None and new_n < min_n:
-            new_n = min_n
-        obs_indices = np.random.choice(range(data.n_obs), size=new_n, replace=False)
-        return data[obs_indices]
-    elif groupby not in data.obs:
-        raise ValueError(f"{groupby} is not in .obs")
-    elif data.obs[groupby].dtype != "category":
-        raise TypeError(f".obs['{groupby}'] is not categorical")
+        # Simple random sampling without groups
+        n_obs = data.n_obs
+        sample_size = max(int(round(frac * n_obs)), min_n) if min_n is not None else int(round(frac * n_obs))
+        if sample_size >= n_obs:
+            return data
+        
+        selected = np.random.choice(data.obs_names, size=sample_size, replace=False)
+        return data[selected, :]
     else:
-        obs_names = []
-        for cat in data.obs[groupby].cat.categories:
-            view = data[data.obs[groupby] == cat]
-            new_n = np.ceil(view.n_obs * frac).astype(int)
-            if min_n is not None and new_n < min_n:
-                new_n = min_n
-            obs_names.append(np.random.choice(view.obs_names.values, size=new_n, replace=False))
-        obs_names = np.concatenate(obs_names)
-        return data[obs_names]
+        # Grouped sampling
+        if groupby not in data.obs.columns:
+            raise ValueError(f"Column '{groupby}' not found in .obs")
+            
+        groups = data.obs[groupby].astype('category')
+        selected_indices = []
+        
+        for group in groups.cat.categories:
+            group_mask = (data.obs[groupby] == group).values
+            group_size = np.sum(group_mask)
+            group_sample_size = max(int(round(frac * group_size)), min_n) if min_n is not None else int(round(frac * group_size))
+            
+            if group_sample_size >= group_size:
+                selected_indices.extend(np.where(group_mask)[0])
+            else:
+                group_indices = np.where(group_mask)[0]
+                selected_indices.extend(np.random.choice(group_indices, size=group_sample_size, replace=False))
+        
+        # Convert to numpy array and sort to maintain original order within groups
+        selected_indices = np.sort(np.array(selected_indices))
+        return data[selected_indices, :]
