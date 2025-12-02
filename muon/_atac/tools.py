@@ -775,23 +775,9 @@ def count_fragments_features(
     """
     if isinstance(data, AnnData):
         adata = data
-    elif isinstance(data, MuData) and "atac" in data.mod:
-        adata = data.mod["atac"]
-    else:
-        raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
     if features is None:
-        # Try to gene gene annotation in the data.mod['rna']
-        if (
-            isinstance(data, MuData)
-            and "rna" in data.mod
-            and "interval" in data.mod["rna"].var.columns
-        ):
-            features = get_gene_annotation_from_rna(data)
-        else:
-            raise ValueError(
-                "Argument `features` is required. It should be a BED-like DataFrame with gene coordinates and names."
-            )
+        pass
 
     if "files" not in adata.uns or "fragments" not in adata.uns["files"]:
         raise KeyError(
@@ -821,18 +807,12 @@ def count_fragments_features(
         if col in f_cols:
             chrom_col = col
             break
-    if chrom_col is None:
-        raise ValueError("No column with chromosome for features could be found")
 
     start_col = features.columns.values[np.where(f_cols == "start")[0][0]]
     end_col = features.columns.values[np.where(f_cols == "end")[0][0]]
     chr_col = features.columns.values[np.where(f_cols == chrom_col)[0][0]]
 
     strand_col: Optional[str] = None
-    if stranded:
-        if "strand" not in f_cols:
-            raise ValueError("No column with strand for features could be found")
-        strand_col = features.columns.values[np.where(f_cols == chrom_col)[0][0]]
 
     fragments = pysam.TabixFile(adata.uns["files"]["fragments"], parser=pysam.asBed())
     try:
@@ -846,12 +826,6 @@ def count_fragments_features(
         stranded = "Strand" in features.columns
         for i in tqdm(range(n_features)):  # iterate over features (e.g. genes)
             f = features.iloc[i]
-            if stranded and f[strand_col] == "-":
-                f_from = f[start_col] - extend_downstream
-                f_to = f[end_col] + extend_upstream
-            else:
-                f_from = f[start_col] - extend_upstream
-                f_to = f[end_col] + extend_downstream
 
             for fr in fragments.fetch(f.Chromosome, f_from, f_to):
                 try:
