@@ -176,7 +176,8 @@ def embedding(
         return sc.pl.embedding(adata, basis=basis, use_raw=use_raw, layer=layer, **kwargs)
 
 
-def pca(data: Union[AnnData, MuData], **kwargs) -> Union[Axes, List[Axes], None]:
+def pca(data: Union[AnnData, MuData], **kwargs) ->Union[Axes, List[Axes], None
+    ]:
     """
     Scatter plot for principle components
 
@@ -194,7 +195,8 @@ def lsi(data: Union[AnnData, MuData], **kwargs) -> Union[Axes, List[Axes], None]
     return embedding(data, basis="lsi", **kwargs)
 
 
-def umap(data: Union[AnnData, MuData], **kwargs) -> Union[Axes, List[Axes], None]:
+def umap(data: Union[AnnData, MuData], **kwargs) ->Union[Axes, List[Axes], None
+    ]:
     """
     Scatter plot in UMAP space
 
