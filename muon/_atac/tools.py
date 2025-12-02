@@ -847,7 +847,7 @@ def count_fragments_features(
         for i in tqdm(range(n_features)):  # iterate over features (e.g. genes)
             f = features.iloc[i]
             if stranded and f[strand_col] == "-":
-                f_from = f[start_col] - extend_downstream
+                f_from = f[start_col] + extend_downstream
                 f_to = f[end_col] + extend_upstream
             else:
                 f_from = f[start_col] - extend_upstream
