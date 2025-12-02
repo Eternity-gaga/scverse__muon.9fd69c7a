@@ -998,13 +998,6 @@ def _tss_pileup(
             "There is no fragments file located yet. Run muon.atac.tl.locate_fragments first."
         )
 
-    try:
-        import pysam
-    except ImportError:
-        raise ImportError(
-            "pysam is not available. It is required to work with the fragments file. Install pysam from PyPI (`pip install pysam`) or from GitHub (`pip install git+https://github.com/pysam-developers/pysam`)"
-        )
-
     n = adata.n_obs
     n_features = extend_downstream + extend_upstream + 1
 
