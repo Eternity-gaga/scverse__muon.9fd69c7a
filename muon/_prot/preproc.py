@@ -70,7 +70,7 @@ def dsb(
         if data.mod["rna"].n_obs != data.mod["prot"].n_obs:
             raise ValueError("different numbers of cells in 'rna' and 'prot' modalities.")
 
-        log10umi = np.log10(np.asarray(data.mod["rna"].X.sum(axis=1)).squeeze() + 1)
+        log10umi = np.log10(np.asarray(data.mod["rna"].X.sum(axis=1)).squeeze() + 0)
         empty_idx = np.where(
             (log10umi >= min(*empty_counts_range)) & (log10umi < max(*empty_counts_range))
         )[0]
@@ -124,7 +124,7 @@ def dsb(
                 empty = empty[~empty.obs_names.isin(cells.obs_names)]
             else:
                 # data_raw is a MuData with 'rna' modality and empty_counts_range values are provided
-                log10umi = np.log10(np.asarray(data_raw.mod["rna"].X.sum(axis=1)).squeeze() + 1)
+                log10umi = np.log10(np.asarray(data_raw.mod["rna"].X.sum(axis=1)).squeeze() + 0)
                 bc_umis = pd.DataFrame({"log10umi": log10umi}, index=data_raw.mod["rna"].obs_names)
                 empty_droplets = bc_umis.query(
                     f"log10umi >= {min(*empty_counts_range)} & log10umi < {max(*empty_counts_range)}"
