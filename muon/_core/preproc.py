@@ -773,9 +773,8 @@ def filter_obs(
 # Utility functions: filtering variables
 
 
-def filter_var(
-    data: Union[AnnData, MuData], var: Union[str, Sequence[str]], func: Optional[Callable] = None
-):
+def filter_var(data: Union[AnnData, MuData], var: Union[str, Sequence[str]],
+    func: Optional[Callable]=None):
     """
     Filter variables (features, e.g. genes) in-place
     using any column in .var or row in .X.
@@ -792,7 +791,6 @@ def filter_var(
             If the variable is of type boolean and func is an identity function,
             the func argument can be omitted.
     """
-
     if data.is_view:
         raise ValueError(
             "The provided adata is a view. In-place filtering does not operate on views."
@@ -819,14 +817,17 @@ def filter_var(
                     raise ValueError(f"Function has to be provided since {var} is not boolean")
             var_subset = func(data.var[var].values)
         elif var in data.obs_names:
-            var_subset = func(data.X[:, np.where(data.obs_names == var)[0]].reshape(-1))
+            var_subset = func(data.X[np.where(data.obs_names == var)[0], :].reshape(-1))
         else:
             raise ValueError(
                 f"Column name from .var or one of the obs_names was expected but got {var}."
             )
     else:
         if func is None:
-            var_subset = var if np.array(var).dtype == bool else data.var_names.isin(var)
+            if np.array(var).dtype == bool:
+                var_subset = np.array(var)
+            else:
+                var_subset = data.var_names.isin(var)
         else:
             raise ValueError("When providing var_names directly, func has to be None.")
 
@@ -844,12 +845,14 @@ def filter_var(
 
     if isinstance(data, AnnData):
         # Subset .X
-        try:
-            data._X = data.X[:, var_subset]
-        except TypeError:
-            data._X = data.X[:, np.where(var_subset)[0]]
-            # For some h5py versions, indexing arrays must have integer dtypes
-            # https://github.com/h5py/h5py/issues/1847
+        if data._X is not None:
+            try:
+                data._X = data.X[:, var_subset]
+            except TypeError:
+                data._X = data.X[:, np.where(var_subset)[0]]
+                # For some h5py versions, indexing arrays must have integer dtypes
+                # https://github.com/h5py/h5py/issues/1847
+
         if data.isbacked:
             data.file.close()
             data.filename = None
@@ -858,19 +861,15 @@ def filter_var(
         for layer in data.layers:
             data.layers[layer] = data.layers[layer][:, var_subset]
 
-        # NOTE: .raw is not subsetted
+        # Subset raw
+        if data.raw is not None:
+            data.raw._X = data.raw.X[:, var_subset]
+            data.raw._n_vars = data.raw.X.shape[1]
 
     else:
         # filter_var() for each modality
-        for m, mod in data.mod.items():
-            varmap = data.varmap[m][var_subset]
-            varidx = varmap > 0
-            filter_var(mod, mod.var_names[varmap[varidx] - 1])
-            maporder = np.argsort(varmap[varidx])
-            nvarmap = np.empty(maporder.size)
-            nvarmap[maporder] = np.arange(1, maporder.size + 1)
-            varmap[varidx] = nvarmap
-            data.varmap[m] = varmap
+        for mod in data.mod.values():
+            filter_var(mod, var, func)
 
     return
 
