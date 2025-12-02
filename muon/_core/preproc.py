@@ -150,20 +150,27 @@ def _sparse_csr_ptp(X: csr_matrix):
 
 
 def _make_slice_intervals(idx, maxsize=10000):
-    bins = np.concatenate(((-1,), np.where(np.diff(idx) > 1)[0], (idx.size - 1,)))
-    allstarts, allstops = [], []
-    for start, stop in zip(bins[:-1] + 1, bins[1:]):
-        size = stop - start
-        if size > maxsize:
-            nbins = size // maxsize
-            starts = np.arange(nbins) * maxsize + start
-            stops = np.concatenate((starts[1:], (size,)))
-            allstarts.append(starts)
-            allstops.append(stops)
-        else:
-            allstarts.append((start,))
-            allstops.append((stop,))
-    return np.concatenate(allstarts), np.concatenate(allstops)
+    """Split indices into intervals of maximum size maxsize.
+    
+    Args:
+        idx: Array of indices to split into intervals
+        maxsize: Maximum size of each interval (default: 10000)
+        
+    Returns:
+        Tuple of (start_indices, stop_indices) arrays defining the intervals
+    """
+    n = len(idx)
+    n_intervals = (n + maxsize - 1) // maxsize  # Ceiling division
+    starts = np.empty(n_intervals, dtype=np.int64)
+    stops = np.empty(n_intervals, dtype=np.int64)
+    
+    for i in range(n_intervals):
+        start = i * maxsize
+        stop = min((i + 1) * maxsize, n)
+        starts[i] = idx[start]
+        stops[i] = idx[stop - 1] + 1 if stop < n else idx[-1] + 1
+        
+    return starts, stops
 
 
 def _l2norm(
