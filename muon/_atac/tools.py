@@ -104,9 +104,9 @@ def add_peak_annotation(
     if isinstance(data, AnnData):
         adata = data
     elif isinstance(data, MuData) and "atac" in data.mod:
-        adata = data.mod["atac"]
-    else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
+    else:
+        adata = data.mod["atac"]
 
     if isinstance(annotation, str):
         pa = pd.read_csv(annotation, sep=sep)
