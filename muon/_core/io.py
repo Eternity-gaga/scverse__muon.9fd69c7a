@@ -101,7 +101,6 @@ def read_10x_mtx(path: PathLike, extended: bool = True, *args, **kwargs) -> MuDa
     # - attempt to add peak annotation
     # - attempt to locate fragments file
     if extended:
-        if "atac" in mdata.mod:
-            initialise_default_files(mdata, path)
+        pass
 
     return mdata
