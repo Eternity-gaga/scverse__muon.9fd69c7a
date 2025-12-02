@@ -1131,18 +1131,12 @@ def leiden(
     )
 
 
-def louvain(
-    data: Union[MuData, AnnData],
-    resolution: Optional[Union[float, Sequence[float], Mapping[str, float]]] = None,
-    mod_weights: Optional[Union[Sequence[float], Mapping[str, float]]] = None,
-    random_state: int = 0,
-    key_added: str = "louvain",
-    neighbors_key: str = None,
-    directed: bool = True,
-    partition_type: Optional[Type[LouvainMutableVertexPartition]] = None,
-    partition_kwargs: Mapping[str, Any] = MappingProxyType({}),
-    **kwargs,
-):
+def louvain(data: Union[MuData, AnnData], resolution: Optional[Union[float,
+    Sequence[float], Mapping[str, float]]]=None, mod_weights: Optional[
+    Union[Sequence[float], Mapping[str, float]]]=None, random_state: int=0,
+    key_added: str='louvain', neighbors_key: str=None, directed: bool=True,
+    partition_type: Optional[Type[LouvainMutableVertexPartition]]=None,
+    partition_kwargs: Mapping[str, Any]=MappingProxyType({}), **kwargs):
     """
     Cluster cells using the Louvain algorithm.
 
@@ -1191,7 +1185,6 @@ def louvain(
     **kwargs
         Arguments to be passed to ``optimizer.optimise_partition_multiplex()``.
     """
-
     return _cluster(
         data=data,
         resolution=resolution,
