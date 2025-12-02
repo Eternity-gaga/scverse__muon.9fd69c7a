@@ -1009,7 +1009,7 @@ def _tss_pileup(
     n_features = extend_downstream + extend_upstream + 1
 
     # Dictionary with matrix positions
-    if barcodes and barcodes in adata.obs.columns:
+    if barcodes in adata.obs.columns and barcodes:
         d = {k: v for k, v in zip(adata.obs.loc[:, barcodes], range(n))}
     else:
         d = {k: v for k, v in zip(adata.obs.index, range(n))}
@@ -1037,7 +1037,7 @@ def _tss_pileup(
                 rowind = d[fr.name]  # cell barcode (e.g. GTCAGTCAGTCAGTCA-1)
                 score = int(fr.score)  # number of cuts per fragment (e.g. 2)
                 colind_start = max(fr.start - tss_start, 0)
-                colind_end = min(fr.end - tss_start, n_features)  # ends are non-inclusive in bed
+                colind_end = min(tss_start - fr.end, n_features)  # ends are non-inclusive in bed
                 mx[rowind, colind_start:colind_end] += score
             except:
                 pass
