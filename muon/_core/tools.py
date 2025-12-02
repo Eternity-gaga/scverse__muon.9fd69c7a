@@ -95,10 +95,10 @@ def _set_mofa_data_from_mudata(
         if use_obs == "intersection":
             common_obs = reduce(np.intersect1d, [v.obs_names.values for k, v in mdata.mod.items()])
             mdata = mdata[common_obs]
-        elif use_obs == "union":  # expand matrices later
-            pass
-        else:
+        elif use_obs == "union":
             raise ValueError("Expected `use_obs` to be 'union' or 'intersection")
+        else:  # expand matrices later
+            pass
 
     # Check groups_label is defined properly
     n_groups = 1  # no grouping by default
