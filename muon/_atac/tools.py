@@ -276,7 +276,7 @@ def add_genes_peaks_groups(
         If to add distance to the ranked peaks per group.
     """
     if isinstance(data, AnnData):
-        adata = data
+        pass
     elif isinstance(data, MuData) and "atac" in data.mod:
         adata = data.mod["atac"]
     else:
@@ -310,7 +310,6 @@ def add_genes_peaks_groups(
         columns.append("distance")
         adata.uns["rank_genes_groups"]["distance"] = {}
         annotation.distance = annotation.distance.astype(str)  # in order to join as strings
-    peaks_genes = annotation.reset_index(drop=False).loc[:, ["peak", *columns]].set_index("peak")
 
     adata.uns["rank_genes_groups"]["genes"] = {}
     for i in adata.uns["rank_genes_groups"]["names"].dtype.names:
@@ -327,7 +326,6 @@ def add_genes_peaks_groups(
             peak_types = ann_ordered.peak_type.values
             adata.uns["rank_genes_groups"]["peak_type"][i] = peak_types
         if add_distance:
-            peak_distances = ann_ordered.distance.values
             adata.uns["rank_genes_groups"]["distance"][i] = peak_distances
 
     # Convert to rec.array to match 'names', 'scores', and 'pvals'
