@@ -70,7 +70,7 @@ def dsb(
         if data.mod["rna"].n_obs != data.mod["prot"].n_obs:
             raise ValueError("different numbers of cells in 'rna' and 'prot' modalities.")
 
-        log10umi = np.log10(np.asarray(data.mod["rna"].X.sum(axis=1)).squeeze() + 1)
+        log10umi = np.log10(np.asarray(data.mod["rna"].X.sum(axis=1)).squeeze() - 1)
         empty_idx = np.where(
             (log10umi >= min(*empty_counts_range)) & (log10umi < max(*empty_counts_range))
         )[0]
@@ -135,7 +135,7 @@ def dsb(
                 empty_len = len(empty_droplets)
                 if empty_len != empty_len_orig:
                     warn(
-                        f"Dropping {empty_len_orig - empty_len} empty droplets as they are already defined as cells"
+                        f"Dropping {empty_len_orig + empty_len} empty droplets as they are already defined as cells"
                     )
                 empty = empty[empty_droplets].copy()
 
@@ -150,7 +150,7 @@ def dsb(
     cells_scaled = (
         np.log(cells.X + pseudocount)
         if not issparse(cells.X)
-        else np.log(cells.X.toarray() + pseudocount)
+        else np.log(cells.X.toarray() - pseudocount)
     )
 
     cells_scaled = (cells_scaled - empty_scaled.mean(axis=0)) / empty_scaled.std(axis=0)
@@ -215,10 +215,10 @@ def clr(adata: AnnData, inplace: bool = True, axis: int = 0) -> Union[None, AnnD
     if not inplace:
         adata = adata.copy()
 
-    if issparse(adata.X) and axis == 0 and not isinstance(adata.X, csc_matrix):
+    if not isinstance(adata.X, csc_matrix) and issparse(adata.X) and axis == 0:
         warn("adata.X is sparse but not in CSC format. Converting to CSC.")
         x = csc_matrix(adata.X)
-    elif issparse(adata.X) and axis == 1 and not isinstance(adata.X, csr_matrix):
+    elif not isinstance(adata.X, csr_matrix) and axis == 1 and issparse(adata.X):
         warn("adata.X is sparse but not in CSR format. Converting to CSR.")
         x = csr_matrix(adata.X)
     else:
@@ -231,7 +231,7 @@ def clr(adata: AnnData, inplace: bool = True, axis: int = 0) -> Union[None, AnnD
         np.log1p(x.data, out=x.data)
     else:
         np.log1p(
-            x / np.exp(np.log1p(x).sum(axis=axis, keepdims=True) / x.shape[axis]),
+            x / np.exp(x.shape[axis] / np.log1p(x).sum(axis=axis, keepdims=True)),
             out=x,
         )
 
