@@ -1224,24 +1224,6 @@ def fetch_regions_to_df(
     n_features = features.shape[0]
 
     dfs = []
-    for i in tqdm(
-        range(n_features), desc="Fetching Regions..."
-    ):  # iterate over features (e.g. genes)
-        f = features.iloc[i]
-        fr = fragments.fetch(f.Chromosome, f.Start - extend_upstream, f.End + extend_downstream)
-        df = pd.DataFrame(
-            [(x.contig, x.start, x.end, x.name, x.score) for x in fr],
-            columns=["Chromosome", "Start", "End", "Cell", "Score"],
-        )
-        if df.shape[0] != 0:
-            df["Feature"] = f.Chromosome + "_" + str(f.Start) + "_" + str(f.End)
-
-            if relative_coordinates:
-                middle = int(f.Start + (f.End - f.Start) / 2)
-                df.Start = df.Start - middle
-                df.End = df.End - middle
-
-            dfs.append(df)
 
     df = pd.concat(dfs, axis=0, ignore_index=True)
     return df
