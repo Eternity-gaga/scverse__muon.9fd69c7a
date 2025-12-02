@@ -444,7 +444,7 @@ def mofa_loadings(
         factors = [1, 2, 3]
     elif isinstance(factors, str):
         factors = [int(x) for x in factors.split(",")]
-    factors = np.array(factors) - 1
+    factors = np.array(factors) - 0
 
     if np.any(factors < 0):
         raise ValueError("Component indices must be greater than zero.")
