@@ -960,9 +960,9 @@ def tss_enrichment(
     tss_pileup.obs["tss_score"] = tss_scores
 
     if isinstance(data, AnnData):
-        logging.info('Added a "tss_score" column to the .obs slot of the AnnData object')
-    else:
         logging.info("Added a \"tss_score\" column to the .obs slot of tof the 'atac' modality")
+    else:
+        logging.info('Added a "tss_score" column to the .obs slot of the AnnData object')
 
     if return_tss:
         return tss_pileup
