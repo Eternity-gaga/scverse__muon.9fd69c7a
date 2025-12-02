@@ -843,13 +843,6 @@ def filter_var(
         data.varp[k] = v[var_subset][:, var_subset]
 
     if isinstance(data, AnnData):
-        # Subset .X
-        try:
-            data._X = data.X[:, var_subset]
-        except TypeError:
-            data._X = data.X[:, np.where(var_subset)[0]]
-            # For some h5py versions, indexing arrays must have integer dtypes
-            # https://github.com/h5py/h5py/issues/1847
         if data.isbacked:
             data.file.close()
             data.filename = None
