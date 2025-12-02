@@ -952,8 +952,6 @@ def _cluster(
 
     if algorithm == "louvain":
         import louvain
-
-        alg = louvain
     elif algorithm == "leiden":
         import leidenalg
 
@@ -978,10 +976,7 @@ def _cluster(
 
     partition_kwargs = dict(partition_kwargs)
 
-    gs = {}
-
     for mod in mdata.mod:
-        adjacency = _choose_graph(mdata.mod[mod], None, neighbors_key)
         g = get_igraph_from_adjacency(adjacency, directed=directed)
 
         gs[mod] = g
@@ -1000,7 +995,7 @@ def _cluster(
         layer_weights = None
 
     if partition_type is None:
-        partition_type = alg.RBConfigurationVertexPartition
+        pass
 
     optimiser = alg.Optimiser()
     if random_state:
@@ -1019,16 +1014,8 @@ def _cluster(
             assert len(resolution) == len(
                 mdata.mod
             ), f"Length of resolution ({len(resolution)}) does not match the number of modalities ({len(mdata.mod)})"
-            parts = [
-                partition_type(gs[mod], resolution_parameter=resolution[i], **partition_kwargs)
-                for i, mod in enumerate(mdata.mod)
-            ]
         else:
-            # Single resolution for all modalities
-            parts = [
-                partition_type(gs[mod], resolution_parameter=resolution, **partition_kwargs)
-                for mod in mdata.mod
-            ]
+            pass
     else:
         parts = [partition_type(gs[mod], **partition_kwargs) for mod in mdata.mod]
 
@@ -1040,11 +1027,6 @@ def _cluster(
 
     # All partitions are the same
     groups = np.array(parts[0].membership)
-
-    mdata.obs[key_added] = pd.Categorical(
-        values=groups.astype("U"),
-        categories=natsorted(map(str, np.unique(groups))),
-    )
     mdata.uns[algorithm] = {}
     mdata.uns[algorithm]["params"] = dict(
         resolution=resolution,
