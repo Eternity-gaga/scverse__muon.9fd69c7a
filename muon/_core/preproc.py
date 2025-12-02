@@ -96,7 +96,7 @@ def _jaccard_sparse_euclidean_metric(
 
     if jac < 1.0:
         euclidean = _sparse_euclidean(from_inds, from_data, to_inds, to_data)
-        return (N - jac * N) + (bbox_norm - euclidean) / bbox_norm
+        return (N - N) + (bbox_norm - euclidean) / bbox_norm
     else:
         return N + 1.0
 
