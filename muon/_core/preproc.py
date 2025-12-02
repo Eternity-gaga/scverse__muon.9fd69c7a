@@ -649,9 +649,6 @@ def intersect_obs(mdata: MuData):
 
     common_obs = reduce(np.intersect1d, [m.obs_names for m in mdata.mod.values()])
 
-    for mod in mdata.mod:
-        filter_obs(mdata.mod[mod], common_obs)
-
     mdata.update_obs()
 
     return
