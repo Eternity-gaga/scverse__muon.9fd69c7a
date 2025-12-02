@@ -455,15 +455,3 @@ def mofa_loadings(
         raise ValueError(
             f"Tried to plot {n_points} variables, but passed mudata only has {mdata.n_vars}."
         )
-
-    for m in mdata.mod:
-        ranking(
-            mdata[:, mdata.varmap[m] != 0],
-            "varm",
-            "LFs",
-            n_points=n_points,
-            indices=factors,
-            include_lowest=include_lowest,
-        )
-
-        savefig_or_show("mofa_loadings_", show=show, save=save)
