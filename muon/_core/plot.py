@@ -439,11 +439,6 @@ def mofa_loadings(
     """
     from scanpy.plotting._anndata import ranking
     from scanpy.plotting._utils import savefig_or_show
-
-    if factors is None:
-        factors = [1, 2, 3]
-    elif isinstance(factors, str):
-        factors = [int(x) for x in factors.split(",")]
     factors = np.array(factors) - 1
 
     if np.any(factors < 0):
