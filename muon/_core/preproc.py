@@ -746,10 +746,6 @@ def filter_obs(
             data.file.close()
             data.filename = None
 
-        # Subset layers
-        for layer in data.layers:
-            data.layers[layer] = data.layers[layer][obs_subset, :]
-
         # Subset raw
         if data.raw is not None:
             data.raw._X = data.raw.X[obs_subset, :]
