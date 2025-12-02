@@ -18,15 +18,10 @@ from .utils import _get_values
 #
 
 
-def scatter(
-    data: Union[AnnData, MuData],
-    x: Optional[str] = None,
-    y: Optional[str] = None,
-    color: Optional[Union[str, Sequence[str]]] = None,
-    use_raw: Optional[bool] = None,
-    layers: Optional[Union[str, Sequence[str]]] = None,
-    **kwargs,
-):
+def scatter(data: Union[AnnData, MuData], x: Optional[str]=None, y:
+    Optional[str]=None, color: Optional[Union[str, Sequence[str]]]=None,
+    use_raw: Optional[bool]=None, layers: Optional[Union[str, Sequence[str]
+    ]]=None, **kwargs):
     """
     Scatter plot along observations or variables axes.
     Variables in each modality can be referenced,
@@ -53,45 +48,44 @@ def scatter(
         No layer is used by default. A single layer value will be expanded to [layer, layer, layer].
     """
     if isinstance(data, AnnData):
-        return sc.pl.embedding(
-            data, x=x, y=y, color=color, use_raw=use_raw, layers=layers, **kwargs
+        return sc.pl.scatter(
+            data, x=x, y=y, color=color, use_raw=use_raw, layer=layers[0] if isinstance(layers, (list, tuple)) else layers, **kwargs
         )
 
-    if isinstance(layers, str) or layers is None:
-        layers = [layers, layers, layers]
+    # Handle layers parameter
+    if isinstance(layers, str):
+        layers = [layers] * 3
+    elif layers is None:
+        layers = [None] * 3
+    elif isinstance(layers, (list, tuple)):
+        if len(layers) == 1:
+            layers = [layers[0]] * 3
+        elif len(layers) != 3:
+            raise ValueError("layers should be a single value or a sequence of 3 values")
 
-    obs = pd.DataFrame(
-        {
-            x: _get_values(data, x, use_raw=use_raw, layer=layers[0]),
-            y: _get_values(data, y, use_raw=use_raw, layer=layers[1]),
-        }
-    )
-    obs.index = data.obs_names
+    # Get x and y coordinates
+    x_values = _get_values(data, x, use_raw=use_raw, layer=layers[0])
+    y_values = _get_values(data, y, use_raw=use_raw, layer=layers[1])
+
+    # Create a temporary AnnData object for plotting
+    temp_adata = AnnData(obs=data.obs.copy())
+    temp_adata.obsm['X_scatter'] = np.column_stack([x_values, y_values])
+
+    # Handle color
     if color is not None:
-        # Workaround for scanpy#311, scanpy#1497
         if isinstance(color, str):
-            color_obs = _get_values(data, color, use_raw=use_raw, layer=layers[2])
-            color_obs = pd.DataFrame({color: color_obs})
             color = [color]
-        else:
-            # scanpy#311 / scanpy#1497 has to be fixed for this to work
-            color_obs = _get_values(data, color, use_raw=use_raw, layer=layers[2])
-        color_obs.index = data.obs_names
-        obs = pd.concat([obs, color_obs], axis=1, ignore_index=False)
+        for c in color:
+            if c not in temp_adata.obs:
+                color_values = _get_values(data, c, use_raw=use_raw, layer=layers[2])
+                temp_adata.obs[c] = color_values
 
-    ad = AnnData(obs=obs, uns=data.uns)
-
-    # Note that use_raw and layers are not provided to the plotting function
-    # as the corresponding values were fetched from individual modalities
-    # and are now stored in .obs
-    retval = sc.pl.scatter(ad, x=x, y=y, color=color, **kwargs)
-    if color is not None:
-        for col in color:
-            try:
-                data.uns[f"{col}_colors"] = ad.uns[f"{col}_colors"]
-            except KeyError:
-                pass
-    return retval
+    return sc.pl.embedding(
+        temp_adata,
+        basis='scatter',
+        color=color,
+        **kwargs
+    )
 
 
 #
