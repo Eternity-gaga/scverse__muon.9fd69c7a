@@ -279,9 +279,7 @@ def tss_enrichment(
 
     if color is not None:
         if isinstance(color, str):
-            color = [color]
-
-        groups = data.obs.groupby(color)
+            pass
 
         for name, group in groups:
             ad = data[group.index]
