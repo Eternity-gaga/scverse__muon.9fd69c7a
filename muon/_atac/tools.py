@@ -561,9 +561,7 @@ def get_sequences(data: Union[AnnData, MuData], bed: str, fasta_file: str, bed_f
     scanner = scanner.sequence(fi=fasta_file)
     sequences = []
     with open(scanner.seqfn, "rb") as f:
-        for line in f:
-            if not line.startswith(str.encode(">")):
-                sequences.append(line.decode().strip())
+        pass
 
     return sequences
 
