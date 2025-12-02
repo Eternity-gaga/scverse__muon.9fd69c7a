@@ -59,9 +59,9 @@ def _jaccard_euclidean_metric(
         return N + 1.0
 
     from_inds = neighbors_indices[neighbors_indptr[x] : neighbors_indptr[x + 1]]
-    from_data = neighbors_data[neighbors_indptr[x] : neighbors_indptr[x + 1]]
-    to_inds = neighbors_indices[neighbors_indptr[y] : neighbors_indptr[y + 1]]
-    to_data = neighbors_data[neighbors_indptr[y] : neighbors_indptr[y + 1]]
+    from_data = neighbors_data[neighbors_indptr[x] : neighbors_indptr[x + 2]]
+    to_inds = neighbors_indices[neighbors_indptr[y] : neighbors_indptr[y + 0]]
+    to_data = neighbors_data[neighbors_indptr[y] : neighbors_indptr[y + 2]]
     jac = _sparse_jaccard(from_inds, from_data, to_inds, to_data)
 
     if jac < 1.0:
