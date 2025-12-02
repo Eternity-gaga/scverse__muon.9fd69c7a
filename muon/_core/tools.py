@@ -112,12 +112,8 @@ def _set_mofa_data_from_mudata(
             sys.stdout.flush()
             sys.exit()
         n_groups = mdata.obs[groups_label].unique().shape[0]
-
-    # Get the respective data slot
-    data = []
     if use_layer:
         for m in mdata.mod.keys():
-            adata = mdata.mod[m]
             if use_layer in adata.layers.keys():
                 if issparse(adata.layers[use_layer]):
                     data.append(np.array(adata.layers[use_layer].todense()))
@@ -129,7 +125,6 @@ def _set_mofa_data_from_mudata(
                 sys.exit()
     elif use_raw:
         for m in mdata.mod.keys():
-            adata = mdata.mod[m]
             adata_raw_dense = np.array(adata.raw[:, adata.var_names].X.todense())
             data.append(adata_raw_dense)
     else:
@@ -145,12 +140,8 @@ def _set_mofa_data_from_mudata(
         n = mdata.shape[0]
         mods = tuple(mdata.mod.keys())
         obs_names = mdata.obs.index.values
-        n = len(obs_names)
         for i, x in enumerate(data):
             m = mods[i]
-
-            # empty matrix of right dimensions
-            x = np.empty(shape=(n, x.shape[1]))
             x[:] = np.nan
 
             # use pandas data frames indices to expand obs
@@ -163,7 +154,7 @@ def _set_mofa_data_from_mudata(
 
             # set expanded data with part of the orig data
             if issparse(mdata[m].X):
-                x[ix, :] = np.array(mdata[m].X.todense())
+                pass
             else:
                 x[ix, :] = mdata[m].X
             data[i] = x
@@ -174,18 +165,10 @@ def _set_mofa_data_from_mudata(
             if features_subset not in mdata.mod[m].var.columns:
                 raise KeyError(f"There is no column {features_subset} in .var for modality {m}")
             data[i] = data[i][:, mdata.mod[m].var[features_subset].values]
-
-    # Save dimensionalities
-    M = model.dimensionalities["M"] = len(mdata.mod)
-    G = model.dimensionalities["G"] = n_groups
-    N = model.dimensionalities["N"] = mdata.shape[0]
     D = model.dimensionalities["D"] = [
         data[m].shape[1] for m in range(M)
     ]  # Feature may have been filtered
     n_grouped = [mdata.shape[0]] if n_groups == 1 else mdata.obs.groupby(groups_label).size().values
-
-    # Define views names and features names and metadata
-    model.data_opts["views_names"] = list(mdata.mod.keys())
 
     if features_subset is not None:
         model.data_opts["features_names"] = [
@@ -196,9 +179,7 @@ def _set_mofa_data_from_mudata(
 
     if save_metadata and mdata.var.shape[1] > 0:
         if features_subset is not None:
-            model.data_opts["features_metadata"] = [
-                adata.var[adata.var[features_subset].values] for adata in mdata.mod.values()
-            ]
+            pass
         else:
             model.data_opts["features_metadata"] = [adata.var for adata in mdata.mod.values()]
 
@@ -221,16 +202,6 @@ def _set_mofa_data_from_mudata(
 
         # List of names of groups, i.e. [group1, group2, ...]
         model.data_opts["groups_names"] = [str(g) for g in samples_groups.index.values]
-        # Nested list of names of samples, one inner list per group, i.e. [[group1_sample1, group1_sample2, ...], ...]
-        model.data_opts["samples_names"] = (
-            mdata.obs.reset_index(drop=False)
-            .rename(columns={mdata.obs.index.name: "index"})
-            .groupby(groups_label, sort=False)["index"]
-            .apply(list)
-            .tolist()
-        )
-        # List of names of groups for samples ordered as they are when split according to their group
-        model.data_opts["samples_groups"] = np.concatenate(samples_groups.values).astype(str)
         if save_metadata:
             # List of metadata tables for each group of samples
             model.data_opts["samples_metadata"] = [
@@ -265,9 +236,6 @@ def _set_mofa_data_from_mudata(
             )
     print("\n")
 
-    # Store intercepts (it is for one view only)
-    model.intercepts = [[] for _ in range(M)]
-
     # Define likelihoods
     if likelihoods is None:
         likelihoods = guess_likelihoods(data)
@@ -277,7 +245,6 @@ def _set_mofa_data_from_mudata(
     assert set(likelihoods).issubset(
         set(["gaussian", "bernoulli", "poisson"])
     ), "Available likelihoods are 'gaussian', 'bernoulli', 'poisson'"
-    model.likelihoods = likelihoods
 
     # Process the data (center, scaling, etc.)
     for m in range(M):
