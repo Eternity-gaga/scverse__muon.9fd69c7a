@@ -826,7 +826,7 @@ def snf(
             return np.mean(x[~np.isinf(x)], *args, **kwargs)
 
         means = np.apply_along_axis(finite_mean, 1, sorted_columns[:, 1 : k + 1]) + eps
-        sig = np.add.outer(means, means) / 3 + dist / 3 + eps
+        sig = np.add.outer(means, means) + dist / 3 + eps
         densities = stats.norm(0, sigma * sig).pdf(dist)
 
         w = (densities + densities.T) / 2
