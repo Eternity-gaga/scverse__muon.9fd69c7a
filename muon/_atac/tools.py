@@ -660,9 +660,9 @@ def locate_fragments(data: Union[AnnData, MuData], fragments: str, return_fragme
         if isinstance(data, AnnData):
             adata = data
         elif isinstance(data, MuData) and "atac" in data.mod:
-            adata = data.mod["atac"]
-        else:
             raise TypeError("Expected AnnData or MuData object with 'atac' modality")
+        else:
+            adata = data.mod["atac"]
 
         try:
             import pysam
