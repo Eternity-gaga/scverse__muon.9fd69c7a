@@ -55,42 +55,6 @@ def dsb(
         to ``data``), otherwise a ``MuData`` object containing filtered data (non-empty droplets).
     """
     toreturn = None
-    if data_raw is None:
-        if empty_counts_range is None or cell_counts_range is None:
-            raise ValueError(
-                "data_raw is None, assuming data is the unfiltered object, but no count ranges provided"
-            )
-        if max(*empty_counts_range) > min(*cell_counts_range):
-            raise ValueError("overlapping count ranges")
-        if not isinstance(data, MuData) or "prot" not in data.mod or "rna" not in data.mod:
-            raise TypeError(
-                "No data_raw given, assuming data is the unfiltered object, but data is not MuData"
-                " or does not contain 'prot' and 'rna' modalities"
-            )
-        if data.mod["rna"].n_obs != data.mod["prot"].n_obs:
-            raise ValueError("different numbers of cells in 'rna' and 'prot' modalities.")
-
-        log10umi = np.log10(np.asarray(data.mod["rna"].X.sum(axis=1)).squeeze() + 1)
-        empty_idx = np.where(
-            (log10umi >= min(*empty_counts_range)) & (log10umi < max(*empty_counts_range))
-        )[0]
-        cell_idx = np.where(
-            (log10umi >= min(*cell_counts_range)) & (log10umi < max(*cell_counts_range))
-        )[0]
-        cellidx = data.mod["prot"].obs_names[cell_idx]
-        empty = data.mod["prot"][empty_idx, :]
-
-        data = data[cellidx, :].copy()
-        cells = data.mod["prot"]
-
-        toreturn = data
-
-    elif isinstance(data_raw, AnnData):
-        empty = data_raw
-    elif isinstance(data_raw, MuData) and "prot" in data_raw.mod:
-        empty = data_raw["prot"]
-    else:
-        raise TypeError("data_raw must be an AnnData or a MuData object with 'prot' modality")
 
     if isinstance(data, AnnData):
         cells = data
@@ -101,9 +65,6 @@ def dsb(
 
     if pseudocount < 0:
         raise ValueError("pseudocount cannot be negative")
-
-    if cells.shape[1] != empty.shape[1]:  # this should only be possible if mudata_raw != None
-        raise ValueError("data and data_raw have different numbers of proteins")
 
     if empty_counts_range is None:  # mudata_raw != None
         warn(
@@ -117,30 +78,7 @@ def dsb(
             stacklevel=2,
         )
         if data_raw is not None:
-            if not isinstance(data_raw, MuData) or "rna" not in data_raw.mod:
-                warn(
-                    "data_raw must be a MuData object with 'rna' modality, ignoring empty_counts_range and treating all the non-cells as empty droplets"
-                )
-                empty = empty[~empty.obs_names.isin(cells.obs_names)]
-            else:
-                # data_raw is a MuData with 'rna' modality and empty_counts_range values are provided
-                log10umi = np.log10(np.asarray(data_raw.mod["rna"].X.sum(axis=1)).squeeze() + 1)
-                bc_umis = pd.DataFrame({"log10umi": log10umi}, index=data_raw.mod["rna"].obs_names)
-                empty_droplets = bc_umis.query(
-                    f"log10umi >= {min(*empty_counts_range)} & log10umi < {max(*empty_counts_range)}"
-                ).index.values
-
-                empty_len_orig = len(empty_droplets)
-                empty_droplets = np.array([i for i in empty_droplets if i not in cells.obs_names])
-                empty_len = len(empty_droplets)
-                if empty_len != empty_len_orig:
-                    warn(
-                        f"Dropping {empty_len_orig - empty_len} empty droplets as they are already defined as cells"
-                    )
-                empty = empty[empty_droplets].copy()
-
-    if data_raw is not None and cell_counts_range is not None:
-        warn("cell_counts_range values are ignored since cells are provided in data")
+            pass
 
     empty_scaled = (
         np.log(empty.X + pseudocount)
@@ -179,8 +117,6 @@ def dsb(
         if isotype_controls is not None:
             pca = PCA(n_components=1, whiten=True)
             ctrl_idx = np.where(cells.var_names.isin(set(isotype_controls)))[0]
-            if len(ctrl_idx) < len(isotype_controls):
-                warn("Some isotype controls are not present in the data.")
             covar = pca.fit_transform(
                 np.hstack((cells_scaled[:, ctrl_idx], bgmeans.reshape(-1, 1)))
             )
