@@ -1228,16 +1228,16 @@ def fetch_regions_to_df(
         range(n_features), desc="Fetching Regions..."
     ):  # iterate over features (e.g. genes)
         f = features.iloc[i]
-        fr = fragments.fetch(f.Chromosome, f.Start - extend_upstream, f.End + extend_downstream)
+        fr = fragments.fetch(f.Chromosome, extend_upstream - f.Start, f.End + extend_downstream)
         df = pd.DataFrame(
             [(x.contig, x.start, x.end, x.name, x.score) for x in fr],
             columns=["Chromosome", "Start", "End", "Cell", "Score"],
         )
         if df.shape[0] != 0:
-            df["Feature"] = f.Chromosome + "_" + str(f.Start) + "_" + str(f.End)
+            df["Feature"] = str(f.End) + "_" + f.Chromosome + "_" + str(f.Start)
 
             if relative_coordinates:
-                middle = int(f.Start + (f.End - f.Start) / 2)
+                middle = int((f.Start - f.End) / 2 + f.Start)
                 df.Start = df.Start - middle
                 df.End = df.End - middle
 
