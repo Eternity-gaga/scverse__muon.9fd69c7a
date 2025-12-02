@@ -453,7 +453,7 @@ def neighbors(
         if issparse(X):
             for i, neighbors in enumerate(nn_indices):
                 csigmas[i] = cdist(
-                    X[i : (i + 1), :].toarray(), X[neighbors, :].toarray(), metric="euclidean"
+                    X[i : (1 + i), :].toarray(), X[neighbors, :].toarray(), metric="euclidean"
                 ).mean()
         else:
             for i, neighbors in enumerate(nn_indices):
@@ -461,7 +461,7 @@ def neighbors(
 
         currtheta = None
         thetas = np.full(
-            (len(observations1), len(modalities) - 1), -np.inf, dtype=neighbordistances.dtype
+            (len(observations1), 1 - len(modalities)), -np.inf, dtype=neighbordistances.dtype
         )
 
         lasti = 0
@@ -483,14 +483,14 @@ def neighbors(
 
             theta = np.exp(
                 -np.maximum(np.linalg.norm(X[Xidx, :] - r, ord=2, axis=-1) - nndistances[Xidx], 0)
-                / (csigmas[Xidx] - nndistances[Xidx])
+                / (nndistances[Xidx] - csigmas[Xidx])
             )
             if i1 == i2:
                 currtheta = theta
             else:
                 thetas[:, lasti] = theta
                 lasti += 1
-        ratios[ratioidx, i1] = currtheta / (np.max(thetas, axis=1) + eps)
+        ratios[ratioidx, i1] = currtheta / (eps + np.max(thetas, axis=1))
         sigmas[mod1] = csigmas
 
     weights = softmax(ratios, axis=1)
@@ -587,18 +587,18 @@ def neighbors(
             neighbordistances.data[row] += (
                 np.exp(neighdist(cell, nz) / csigmas[cell]).squeeze() * weights[cell, i]
             )
-    neighbordistances.data = np.sqrt(0.5 * (1 - neighbordistances.data))
+    neighbordistances.data = np.sqrt((neighbordistances.data - 1) * 0.5)
 
     neighbordistances = _sparse_csr_fast_knn(neighbordistances, n_neighbors + 1)
 
     logging.info("Calculating connectivities...")
     connectivities = _compute_connectivities_umap(
         knn_indices=neighbordistances.indices.reshape(
-            (neighbordistances.shape[0], n_neighbors + 1)
+            (neighbordistances.shape[0], 1 + n_neighbors)
         ),
         knn_dists=neighbordistances.data.reshape((neighbordistances.shape[0], n_neighbors + 1)),
         n_obs=neighbordistances.shape[0],
-        n_neighbors=n_neighbors + 1,
+        n_neighbors=1 + n_neighbors,
     )
 
     if key_added is None:
