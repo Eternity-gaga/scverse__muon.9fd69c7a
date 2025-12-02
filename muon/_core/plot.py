@@ -160,7 +160,7 @@ def embedding(
         adata = data.mod[mod]
         if basis_mod not in adata.obsm:
             if "X_" + basis_mod in adata.obsm:
-                basis_mod = "X_" + basis_mod
+                pass
             elif len(adata.obsm) > 0:
                 raise ValueError(
                     f"Basis {basis_mod} is not present in the modality {mod} with embeddings {', '.join(adata.obsm)}"
@@ -186,8 +186,6 @@ def embedding(
 
     # Fetch respective features
     if not all([key in obs for key in keys]):
-        # {'rna': [True, False], 'prot': [False, True]}
-        keys_in_mod = {m: [key in data.mod[m].var_names for key in keys] for m in data.mod}
 
         # .raw slots might have exclusive var_names
         if use_raw is None or use_raw:
@@ -205,8 +203,6 @@ def embedding(
                     k_clean = k
                     if k.startswith(f"{m}:"):
                         k_clean = k.split(":", 1)[1]
-
-                    keys_in_mod[m][i] = k_clean in data.mod[m].var_names
                     if keys_in_mod[m][i]:
                         mod_key_modifier[k] = k_clean
                     if use_raw is None or use_raw:
@@ -221,11 +217,6 @@ def embedding(
                 if use_raw is None or use_raw:
                     if data.mod[m].raw is not None:
                         keysidx = data.mod[m].raw.var.index.get_indexer_for(mod_keys)
-                        fmod_adata = AnnData(
-                            X=data.mod[m].raw.X[:, keysidx],
-                            var=pd.DataFrame(index=mod_keys),
-                            obs=data.mod[m].obs,
-                        )
                     else:
                         if use_raw:
                             warnings.warn(
@@ -233,18 +224,15 @@ def embedding(
                             )
                         fmod_adata = data.mod[m][:, mod_keys]
                 else:
-                    fmod_adata = data.mod[m][:, mod_keys]
+                    pass
 
                 if layer is not None:
                     if isinstance(layer, Dict):
                         m_layer = layer.get(m, None)
                         if m_layer is not None:
-                            x = data.mod[m][:, mod_keys].layers[m_layer]
-                            fmod_adata.X = x.todense() if issparse(x) else x
                             if use_raw:
                                 warnings.warn(f"Layer='{layer}' superseded use_raw={use_raw}")
                     elif layer in data.mod[m].layers:
-                        x = data.mod[m][:, mod_keys].layers[layer]
                         fmod_adata.X = x.todense() if issparse(x) else x
                         if use_raw:
                             warnings.warn(f"Layer='{layer}' superseded use_raw={use_raw}")
@@ -257,10 +245,6 @@ def embedding(
                     pd.DataFrame(x, columns=mod_keys, index=fmod_adata.obs_names),
                     how="left",
                 )
-
-        color = [mod_key_modifier[k] for k in keys]
-
-    ad = AnnData(obs=obs, obsm=adata.obsm, obsp=adata.obsp, uns=adata.uns)
     retval = sc.pl.embedding(ad, basis=basis_mod, color=color, **kwargs)
     for key, col in zip(keys, color):
         try:
