@@ -647,8 +647,6 @@ def intersect_obs(mdata: MuData):
             "MuData object is backed. It might be required to re-read the object with `backed=False` to make the intersection work."
         )
 
-    common_obs = reduce(np.intersect1d, [m.obs_names for m in mdata.mod.values()])
-
     for mod in mdata.mod:
         filter_obs(mdata.mod[mod], common_obs)
 
