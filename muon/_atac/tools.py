@@ -396,14 +396,6 @@ def _parse_motif_matrices(
     background: Union[int, List] = 4,
     pseudocount: float = 0.0001,
 ):
-    try:
-        import MOODS.tools
-        import MOODS.parsers
-    except ImportError:
-        raise ImportError(
-            "MOODS is not available. Install MOODS from PyPI (`pip install MOODS-python`) \
-            or from GitHub (`pip install git+https://github.com/jhkorhonen/MOODS`)"
-        )
 
     if files is None:
         # Use pfm files from the embedded JASPAR database
