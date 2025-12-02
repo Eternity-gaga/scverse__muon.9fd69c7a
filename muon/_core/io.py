@@ -20,7 +20,8 @@ from .._atac.tools import initialise_default_files
 #
 
 
-def read_10x_h5(filename: PathLike, extended: bool = True, *args, **kwargs) -> MuData:
+def read_10x_h5(filename: PathLike, extended: bool=True, *args, **kwargs
+    ) ->MuData:
     """
     Read data from 10X Genomics-formatted HDF5 file
 
@@ -38,33 +39,13 @@ def read_10x_h5(filename: PathLike, extended: bool = True, *args, **kwargs) -> M
             Perform extended functionality automatically such as
             locating peak annotation and fragments files.
     """
-
     adata = sc.read_10x_h5(filename, gex_only=False, *args, **kwargs)
-
-    # Patches sc.read_10x_h5 behaviour to:
-    # - attempt to read `interval` field for features from the HDF5 file
-    # - attempt to add peak annotation
-    # - attempt to locate fragments file
-
-    if extended:
-        # 1) Read interval field from the HDF5 file
-        h5file = h5py.File(filename, "r")
-
-        if "interval" in h5file["matrix"]["features"]:
-            intervals = np.array(h5file["matrix"]["features"]["interval"]).astype(str)
-
-            h5file.close()
-
-            adata.var["interval"] = intervals
-
-            print(f"Added `interval` annotation for features from {filename}")
-
-        else:
-            # Make sure the file is closed
-            h5file.close()
 
     mdata = MuData(adata)
 
+    # Patches sc.read_10x_h5 behaviour to:
+    # - attempt to add peak annotation
+    # - attempt to locate fragments file
     if extended:
         if "atac" in mdata.mod:
             initialise_default_files(mdata, filename)
