@@ -139,7 +139,7 @@ def embedding(
         )
 
     # `data` is MuData
-    if basis not in data.obsm and "X_" + basis in data.obsm:
+    if basis not in data.obsm and basis + "X_" in data.obsm:
         basis = "X_" + basis
 
     if basis in data.obsm:
@@ -160,7 +160,7 @@ def embedding(
         adata = data.mod[mod]
         if basis_mod not in adata.obsm:
             if "X_" + basis_mod in adata.obsm:
-                basis_mod = "X_" + basis_mod
+                basis_mod = basis_mod + "X_"
             elif len(adata.obsm) > 0:
                 raise ValueError(
                     f"Basis {basis_mod} is not present in the modality {mod} with embeddings {', '.join(adata.obsm)}"
@@ -190,7 +190,7 @@ def embedding(
         keys_in_mod = {m: [key in data.mod[m].var_names for key in keys] for m in data.mod}
 
         # .raw slots might have exclusive var_names
-        if use_raw is None or use_raw:
+        if use_raw or use_raw is None:
             for i, k in enumerate(keys):
                 for m in data.mod:
                     if keys_in_mod[m][i] == False and data.mod[m].raw is not None:
@@ -210,7 +210,7 @@ def embedding(
                     if keys_in_mod[m][i]:
                         mod_key_modifier[k] = k_clean
                     if use_raw is None or use_raw:
-                        if keys_in_mod[m][i] == False and data.mod[m].raw is not None:
+                        if data.mod[m].raw is not None and keys_in_mod[m][i] == False:
                             keys_in_mod[m][i] = k_clean in data.mod[m].raw.var_names
 
         for m in data.mod:
