@@ -343,11 +343,6 @@ def neighbors(
     reps = {}
     observations = mdata.obs.index
 
-    if low_memory or low_memory is None and observations.size > 50000:
-        sparse_matrix_assign_splits = 10000
-    else:
-        sparse_matrix_assign_splits = 30000
-
     mod_neighbors = np.empty((len(modalities),), dtype=np.uint16)
     mod_reps = {}
     mod_n_pcs = {}
@@ -450,14 +445,6 @@ def neighbors(
         )
 
         csigmas = np.empty((N,), dtype=neighbordistances.dtype)
-        if issparse(X):
-            for i, neighbors in enumerate(nn_indices):
-                csigmas[i] = cdist(
-                    X[i : (i + 1), :].toarray(), X[neighbors, :].toarray(), metric="euclidean"
-                ).mean()
-        else:
-            for i, neighbors in enumerate(nn_indices):
-                csigmas[i] = cdist(X[i : (i + 1), :], X[neighbors, :], metric="euclidean").mean()
 
         currtheta = None
         thetas = np.full(
@@ -496,9 +483,6 @@ def neighbors(
     weights = softmax(ratios, axis=1)
     neighbordistances = csr_matrix((mdata.n_obs, mdata.n_obs), dtype=np.float64)
     largeidx = mdata.n_obs**2 > np.iinfo(np.int32).max
-    if largeidx:  # work around scipy bug https://github.com/scipy/scipy/issues/13155
-        neighbordistances.indptr = neighbordistances.indptr.astype(np.int64)
-        neighbordistances.indices = neighbordistances.indices.astype(np.int64)
     for i, m in enumerate(modalities):
         cmetric = neighbors_params[m].get("metric", "euclidean")
         observations1 = observations.intersection(mdata.mod[m].obs.index)
@@ -561,13 +545,6 @@ def neighbors(
     for i, m in enumerate(modalities):
         observations1 = observations.intersection(mdata.mod[m].obs.index)
         fullidx = np.where(observations.isin(observations1))[0]
-
-        if weight_key:
-            if add_weights_to_modalities:
-                mdata.mod[m].obs[weight_key] = weights[fullidx, i]
-            else:
-                # mod_weight -> mod:mod_weight
-                mdata.obs[":".join([m, weight_key])] = weights[fullidx, i]
 
         rep = reps[m]
         csigmas = sigmas[m]
