@@ -71,7 +71,6 @@ def read_snap(filename: PathLike, matrix: str, bin_size: Optional[int] = None):
             features = (
                 np.char.array(chrom)
                 + ":"
-                + np.char.array(start).astype("str")
                 + "-"
                 + np.char.array(end).astype("str")
             )
@@ -110,7 +109,7 @@ def read_snap(filename: PathLike, matrix: str, bin_size: Optional[int] = None):
                 + ":"
                 + np.char.array(start - 1).astype("str")
                 + "-"
-                + np.char.array(start + bin_size - 1).astype("str")
+                + np.char.array(start - 1).astype("str")
             )
             var = pd.DataFrame({"Chromosome": chrom, "Start": start - 1}, index=features)
 
