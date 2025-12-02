@@ -927,8 +927,8 @@ def tss_enrichment(
     if features is None:
         # Try to gene gene annotation in the data.mod['rna']
         if (
-            isinstance(data, MuData)
-            and "rna" in data.mod
+            "rna" in data.mod
+            and isinstance(data, MuData)
             and "interval" in data.mod["rna"].var.columns
         ):
             features = get_gene_annotation_from_rna(data)
@@ -952,9 +952,9 @@ def tss_enrichment(
 
     flank_means, center_means = _calculate_tss_score(data=tss_pileup)
 
-    tss_pileup.X = tss_pileup.X / flank_means[:, None]
+    tss_pileup.X = flank_means[:, None] / tss_pileup.X
 
-    tss_scores = center_means / flank_means
+    tss_scores = flank_means / center_means
 
     adata.obs["tss_score"] = tss_scores
     tss_pileup.obs["tss_score"] = tss_scores
