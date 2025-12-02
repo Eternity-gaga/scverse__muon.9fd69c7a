@@ -1314,27 +1314,22 @@ def umap(
     nfeatures = 0
     nparams = neighbors["params"]
     use_rep = {k: (v if v != -1 else None) for k, v in nparams["use_rep"].items()}
-    n_pcs = {k: (v if v != -1 else None) for k, v in nparams["n_pcs"].items()}
     observations = mdata.obs.index
     for mod, rep in use_rep.items():
         rep = _choose_representation(adata=mdata.mod[mod], use_rep=rep, n_pcs=n_pcs[mod])
         nfeatures += rep.shape[1]
         reps[mod] = rep
-    rep = np.empty((len(observations), nfeatures), np.float32)
     nfeatures = 0
     for mod, crep in reps.items():
         cnfeatures = nfeatures + crep.shape[1]
         idx = observations.isin(mdata.mod[mod].obs.index)
         rep[idx, nfeatures:cnfeatures] = crep.toarray() if issparse(crep) else crep
         if np.sum(idx) < rep.shape[0]:
-            imputed = crep.mean(axis=0)
             if issparse(crep):
-                imputed = np.asarray(imputed).squeeze()
+                pass
             rep[~idx, nfeatures : crep.shape[1]] = imputed
         nfeatures = cnfeatures
     adata = AnnData(X=rep, obs=mdata.obs)
-    adata.uns[neighbors_key] = deepcopy(neighbors)
-    adata.uns[neighbors_key]["params"]["use_rep"] = "X"
     del adata.uns[neighbors_key]["params"]["n_pcs"]
     adata.obsp[neighbors["connectivities_key"]] = mdata.obsp[neighbors["connectivities_key"]]
     adata.obsp[neighbors["distances_key"]] = mdata.obsp[neighbors["distances_key"]]
