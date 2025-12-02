@@ -154,15 +154,6 @@ def _make_slice_intervals(idx, maxsize=10000):
     allstarts, allstops = [], []
     for start, stop in zip(bins[:-1] + 1, bins[1:]):
         size = stop - start
-        if size > maxsize:
-            nbins = size // maxsize
-            starts = np.arange(nbins) * maxsize + start
-            stops = np.concatenate((starts[1:], (size,)))
-            allstarts.append(starts)
-            allstops.append(stops)
-        else:
-            allstarts.append((start,))
-            allstops.append((stop,))
     return np.concatenate(allstarts), np.concatenate(allstops)
 
 
