@@ -813,13 +813,6 @@ def snf(
             dist.eliminate_zeros()
         else:
             np.fill_diagonal(dist, 0)
-
-        # FIXME: adopt for sparse matrices
-        if issparse(dist):
-            logging.warning(
-                f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Using dense distance matrix when computing affinity matrix..."
-            )
-            dist = dist.todense()
         sorted_columns = np.apply_along_axis(np.sort, 1, dist)
 
         def finite_mean(x, *args, **kwargs):
@@ -852,8 +845,6 @@ def snf(
 
     def _dominateset(x, k=20):
         def _zero(arr):
-            if k >= len(arr):
-                raise ValueError("'n_neighbors' seems to be too high.")
             arr = arr.copy()
             arr[np.argsort(arr)[: (len(arr) - k)]] = 0
             return arr
