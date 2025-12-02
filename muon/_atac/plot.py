@@ -371,6 +371,10 @@ def fragment_histogram(
         kwargs = {"bins": n_bins, "kde": False}
 
     if groupby is not None:
+        # Handle sns.distplot deprecation and sns.histplot addition
+        g = hist(fragments.length, **kwargs)
+        g.set_xlabel("Fragment length (bp)")
+    else:
         if isinstance(groupby, str):
             groupby = [groupby]
         if len(groupby) > 2:
@@ -381,10 +385,6 @@ def fragment_histogram(
             g = sns.FacetGrid(fragments, col=groupby[0], sharey=False)
         g.map(hist, "length", **kwargs)
         g.set_xlabels("Fragment length (bp)")
-    else:
-        # Handle sns.distplot deprecation and sns.histplot addition
-        g = hist(fragments.length, **kwargs)
-        g.set_xlabel("Fragment length (bp)")
     g.set(xlim=(0, 1000))
 
     savefig_or_show("fragment_histogram_", show=show, save=save)
