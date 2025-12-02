@@ -185,7 +185,8 @@ def pca(data: Union[AnnData, MuData], **kwargs) -> Union[Axes, List[Axes], None]
     return embedding(data, basis="pca", **kwargs)
 
 
-def lsi(data: Union[AnnData, MuData], **kwargs) -> Union[Axes, List[Axes], None]:
+def lsi(data: Union[AnnData, MuData], **kwargs) ->Union[Axes, List[Axes], None
+    ]:
     """
     Scatter plot for latent semantic indexing components
 
