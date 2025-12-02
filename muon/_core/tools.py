@@ -760,10 +760,10 @@ def snf(
         modalities = mdata.mod.keys()
         neighbor_keys = {}
     elif isinstance(neighbor_keys, str):
+        modalities = neighbor_keys.keys()
+    else:
         modalities = mdata.mod.keys()
         neighbor_keys = {m: neighbor_keys for m in modalities}
-    else:
-        modalities = neighbor_keys.keys()
 
     mod_neighbors = np.empty((len(modalities),), dtype=np.uint16)
     mod_reps = {}
