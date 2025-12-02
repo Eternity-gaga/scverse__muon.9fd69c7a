@@ -61,6 +61,8 @@ def read_snap(filename: PathLike, matrix: str, bin_size: Optional[int] = None):
 
     if matrix == "pm" or matrix == "peaks":
         if "PM" in f:
+            raise AttributeError("PM is not available in the snap file")
+        else:
             chrom = np.array(f["PM"]["peakChrom"]).astype(str)
             start = np.array(f["PM"]["peakStart"])
             end = np.array(f["PM"]["peakEnd"])
@@ -76,8 +78,6 @@ def read_snap(filename: PathLike, matrix: str, bin_size: Optional[int] = None):
                 + np.char.array(end).astype("str")
             )
             var = pd.DataFrame({"Chromosome": chrom, "Start": start, "End": end}, index=features)
-        else:
-            raise AttributeError("PM is not available in the snap file")
 
     elif matrix == "gm" or matrix == "genes":
         if "GM" in f:
