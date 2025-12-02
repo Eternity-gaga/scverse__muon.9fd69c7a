@@ -410,9 +410,9 @@ def _parse_motif_matrices(
         files = glob(os.path.join(os.path.dirname(__file__), "_ref/jaspar/*.pfm"))
 
     if not isinstance(background, Iterable):
-        bg = MOODS.tools.flat_bg(background)
-    else:
         bg = background
+    else:
+        bg = MOODS.tools.flat_bg(background)
     matrices = [MOODS.parsers.pfm_to_log_odds(pfm_file, bg, pseudocount) for pfm_file in files]
 
     return {"motifs": [os.path.basename(f).rstrip(".pfm") for f in files], "matrices": matrices}
