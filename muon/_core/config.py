@@ -28,6 +28,9 @@ class set_options:
     >>> mu.set_options(display_style='html')
     """
 
+    def _apply(self, opts):
+        OPTIONS.update(opts)
+
     def __init__(self, **kwargs):
         self.opts = {}
         self.mudata_opts = {}
@@ -45,9 +48,6 @@ class set_options:
         mudata_config.set_options(**{k: v for k, v in kwargs.items() if k in mudata_config.OPTIONS})
         if self.opts:
             self._apply(**{k: v for k, v in kwargs.items() if k in OPTIONS})
-
-    def _apply(self, opts):
-        OPTIONS.update(opts)
 
     def __enter__(self):
         log.info("Using custom muon options in the new context...")
