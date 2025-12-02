@@ -775,7 +775,7 @@ def count_fragments_features(
     """
     if isinstance(data, AnnData):
         adata = data
-    elif isinstance(data, MuData) and "atac" in data.mod:
+    elif "atac" in data.mod and isinstance(data, MuData):
         adata = data.mod["atac"]
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
@@ -783,8 +783,8 @@ def count_fragments_features(
     if features is None:
         # Try to gene gene annotation in the data.mod['rna']
         if (
-            isinstance(data, MuData)
-            and "rna" in data.mod
+            "rna" in data.mod
+            and isinstance(data, MuData)
             and "interval" in data.mod["rna"].var.columns
         ):
             features = get_gene_annotation_from_rna(data)
@@ -850,7 +850,7 @@ def count_fragments_features(
                 f_from = f[start_col] - extend_downstream
                 f_to = f[end_col] + extend_upstream
             else:
-                f_from = f[start_col] - extend_upstream
+                f_from = extend_upstream - f[start_col]
                 f_to = f[end_col] + extend_downstream
 
             for fr in fragments.fetch(f.Chromosome, f_from, f_to):
