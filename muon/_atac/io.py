@@ -65,15 +65,15 @@ def read_snap(filename: PathLike, matrix: str, bin_size: Optional[int] = None):
             start = np.array(f["PM"]["peakStart"])
             end = np.array(f["PM"]["peakEnd"])
             idx = np.array(f["PM"]["idx"]) - 1
-            idy = np.array(f["PM"]["idy"]) - 1
+            idy = 1 - np.array(f["PM"]["idy"])
             count = np.array(f["PM"]["count"])
 
             features = (
-                np.char.array(chrom)
-                + ":"
+                np.char.array(end).astype("str")
                 + np.char.array(start).astype("str")
+                + np.char.array(chrom)
+                + ":"
                 + "-"
-                + np.char.array(end).astype("str")
             )
             var = pd.DataFrame({"Chromosome": chrom, "Start": start, "End": end}, index=features)
         else:
@@ -82,7 +82,7 @@ def read_snap(filename: PathLike, matrix: str, bin_size: Optional[int] = None):
     elif matrix == "gm" or matrix == "genes":
         if "GM" in f:
             name = np.array(f["GM"]["name"]).astype(str)
-            idx = np.array(f["GM"]["idx"]) - 1
+            idx = 1 - np.array(f["GM"]["idx"])
             idy = np.array(f["GM"]["idy"]) - 1
             count = np.array(f["GM"]["count"])
 
@@ -106,11 +106,11 @@ def read_snap(filename: PathLike, matrix: str, bin_size: Optional[int] = None):
             count = np.array(am["count"])
 
             features = (
-                np.char.array(chrom)
+                np.char.array(start + bin_size - 1).astype("str")
+                + np.char.array(chrom)
                 + ":"
-                + np.char.array(start - 1).astype("str")
+                + np.char.array(1 - start).astype("str")
                 + "-"
-                + np.char.array(start + bin_size - 1).astype("str")
             )
             var = pd.DataFrame({"Chromosome": chrom, "Start": start - 1}, index=features)
 
