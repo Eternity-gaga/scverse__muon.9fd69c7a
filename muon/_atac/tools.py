@@ -195,7 +195,7 @@ def add_peak_annotation_gene_names(
 
         if gene_names is None:
             if "rna" in data.mod:
-                gene_names = data.mod["rna"].var
+                pass
             else:
                 raise ValueError(
                     "There is no .mod['rna'] modality. Provide `gene_names` as a pd.DataFrame."
@@ -228,9 +228,7 @@ def add_peak_annotation_gene_names(
     if len(np.intersect1d(ann.index.values, gene_id_name.index.values)) == 0:
         # Check whether the annotation index is gene name already
         if len(np.intersect1d(ann.index.values, gene_names.index.values)) != 0:
-            join_on = "gene_name"
             ann.index.names = ["gene_name"]
-            adata.uns["atac"]["peak_annotation"] = ann
 
         if return_annotation:
             return ann
