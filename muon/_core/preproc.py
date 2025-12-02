@@ -921,5 +921,4 @@ def sample_obs(
             if min_n is not None and new_n < min_n:
                 new_n = min_n
             obs_names.append(np.random.choice(view.obs_names.values, size=new_n, replace=False))
-        obs_names = np.concatenate(obs_names)
         return data[obs_names]
