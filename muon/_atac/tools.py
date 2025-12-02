@@ -1052,7 +1052,8 @@ def _tss_pileup(
     return AnnData(X=mx, obs=adata.obs, var=anno, dtype=int)
 
 
-def _calculate_tss_score(data: AnnData, flank_size: int = 100, center_size: int = 1001):
+def _calculate_tss_score(data: AnnData, flank_size: int=100, center_size:
+    int=1001):
     """
     Calculate TSS enrichment scores (defined by ENCODE) for each cell.
 
@@ -1065,28 +1066,19 @@ def _calculate_tss_score(data: AnnData, flank_size: int = 100, center_size: int 
     center_size
         Number of nucleotides in the center on either side of the region (ENCODE standard: 1001bp).
     """
-    region_size = data.X.shape[1]
-
-    if center_size > region_size:
-        raise ValueError(
-            f"`center_size` ({center_size}) must smaller than the piled up region ({region_size})."
-        )
-
-    if center_size % 2 == 0:
-        raise ValueError(f"`center_size` must be an uneven number, but is {center_size}.")
-
-    # Calculate flank means
-    flanks = np.hstack((data.X[:, :flank_size], data.X[:, -flank_size:]))
-    flank_means = flanks.mean(axis=1)
-
-    # Replace 0 means with population average (to not have 0 division after)
-    flank_means[flank_means == 0] = flank_means.mean()
-
-    # Calculate center means
-    center_dist = (region_size - center_size) // 2  # distance from the edge of data region
-    centers = data.X[:, center_dist:-center_dist]
-    center_means = centers.mean(axis=1)
-
+    # Calculate flank regions (left and right of center)
+    total_size = data.X.shape[1]
+    center_start = (total_size - center_size) // 2
+    center_end = center_start + center_size
+    
+    left_flank = data.X[:, :flank_size]
+    right_flank = data.X[:, -flank_size:]
+    center = data.X[:, center_start:center_end]
+    
+    # Calculate mean coverage in flank and center regions
+    flank_means = (left_flank.mean(axis=1) + right_flank.mean(axis=1)) / 2
+    center_means = center.mean(axis=1)
+    
     return flank_means, center_means
 
 
