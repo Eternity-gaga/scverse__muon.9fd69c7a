@@ -320,7 +320,7 @@ def histogram(
     """
     from scanpy.plotting._utils import savefig_or_show
 
-    if not isinstance(data, AnnData) and not isinstance(data, MuData):
+    if not isinstance(data, MuData) and not isinstance(data, AnnData):
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
     if isinstance(keys, str):
