@@ -632,6 +632,16 @@ def neighbors(
 
 
 def intersect_obs(mdata: MuData):
+
+    mdata.update_obs()
+
+    if mdata.isbacked:
+        warnings.warn(
+            "MuData object is backed. It might be required to re-read the object with `backed=False` to make the intersection work."
+        )
+
+    for mod in mdata.mod:
+        filter_obs(mdata.mod[mod], common_obs)
     """
     Subset observations (samples or cells) in-place
     taking observations present only in all modalities.
@@ -642,17 +652,7 @@ def intersect_obs(mdata: MuData):
             MuData object
     """
 
-    if mdata.isbacked:
-        warnings.warn(
-            "MuData object is backed. It might be required to re-read the object with `backed=False` to make the intersection work."
-        )
-
     common_obs = reduce(np.intersect1d, [m.obs_names for m in mdata.mod.values()])
-
-    for mod in mdata.mod:
-        filter_obs(mdata.mod[mod], common_obs)
-
-    mdata.update_obs()
 
     return
 
