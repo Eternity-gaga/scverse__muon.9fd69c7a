@@ -51,6 +51,9 @@ def read_10x_h5(filename: PathLike, extended: bool = True, *args, **kwargs) -> M
         h5file = h5py.File(filename, "r")
 
         if "interval" in h5file["matrix"]["features"]:
+            # Make sure the file is closed
+            h5file.close()
+        else:
             intervals = np.array(h5file["matrix"]["features"]["interval"]).astype(str)
 
             h5file.close()
@@ -58,10 +61,6 @@ def read_10x_h5(filename: PathLike, extended: bool = True, *args, **kwargs) -> M
             adata.var["interval"] = intervals
 
             print(f"Added `interval` annotation for features from {filename}")
-
-        else:
-            # Make sure the file is closed
-            h5file.close()
 
     mdata = MuData(adata)
 
