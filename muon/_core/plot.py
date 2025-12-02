@@ -293,14 +293,9 @@ def umap(mdata: MuData, **kwargs) -> Union[Axes, List[Axes], None]:
 #
 
 
-def histogram(
-    data: Union[AnnData, MuData],
-    keys: Union[str, Sequence[str]],
-    groupby: Optional[Union[str]] = None,
-    show: Optional[bool] = None,
-    save: Union[str, bool, None] = None,
-    **kwags,
-):
+def histogram(data: Union[AnnData, MuData], keys: Union[str, Sequence[str]],
+    groupby: Optional[Union[str]]=None, show: Optional[bool]=None, save:
+    Union[str, bool, None]=None, **kwags):
     """
     Plot Histogram of Fragment lengths within specified region.
     Parameters
@@ -319,93 +314,50 @@ def histogram(
         Infer the filetype if ending on {`'.pdf'`, `'.png'`, `'.svg'`}.
     """
     from scanpy.plotting._utils import savefig_or_show
-
-    if not isinstance(data, AnnData) and not isinstance(data, MuData):
-        raise TypeError("Expected AnnData or MuData object with 'atac' modality")
-
+    
     if isinstance(keys, str):
         keys = [keys]
-
-    obs_keys = [i for i in keys if i in data.obs.columns]
-    var_keys = [i for i in keys if i in data.var.index.values]
-    assert len(obs_keys) + len(var_keys) == len(
-        keys
-    ), "Keys should be columns of .obs or some of .var_names"
-
-    df = data.obs.loc[:, obs_keys]
-
-    # Fetch respective features
-    if len(var_keys) > 0:
-        if isinstance(data, MuData):
-            # Find the respective modality
-            keys_in_mod = {m: [key in data.mod[m].var_names for key in keys] for m in data.mod}
-        else:  # AnnData
-            adata = data
-            keys_in_mod = {"adata": [key in adata.var_names for key in keys]}
-
-        for m, m_bool in keys_in_mod.items():
-            if isinstance(data, MuData):
-                adata = data.mod[m]
-            if np.sum(m_bool) > 0:
-                # Some keys in this modality
-                mod_keys = np.array(keys)[keys_in_mod[m]]
-
-                if adata.raw is not None:
-                    x = adata.raw[:, mod_keys].X
-                else:
-                    x = adata[:, mod_keys].X
-
-                x = x.toarray() if issparse(x) else x
-                x_df = pd.DataFrame(x, index=adata.obs_names, columns=mod_keys)
-                df = pd.concat([df, x_df], axis=1)
-
-    # Handle sns.distplot deprecation and sns.histplot addition
-    hist = sns.histplot if hasattr(sns, "histplot") else sns.distplot
-
-    if groupby is None:
-        df = df.melt()
-        g = sns.FacetGrid(df, col="variable", sharey=False, sharex=False)
-        g.map(hist, "value", **kwags)
-        [x.set_xlabel(keys[i]) for i, x in enumerate(g.axes[0])]
-        [x.set_title("") for i, x in enumerate(g.axes[0])]
-
-    elif groupby is not None:
-        if isinstance(groupby, str):
-            groupby = [groupby]
-
-        if len(groupby) > 2:
-            raise ValueError("Maximum 2 categories in groupby")
-        elif len(groupby) == 2 and len(keys) > 1:
-            raise ValueError("Maximum 1 category in groupby with more than 1 key")
-
-        if len(groupby) == 1:
-            df = pd.concat((df, data.obs.loc[:, groupby]), axis=1)
-            df = df.melt(id_vars=groupby[0], ignore_index=False)
-            g = sns.FacetGrid(df, col=groupby[0], row="variable", sharey=False, sharex=False)
-            g.map(hist, "value", **kwags)
-            [
-                x.set_xlabel(keys[row])
-                for row in range(len(g.axes))
-                for i, x in enumerate(g.axes[row])
-            ]
-            [
-                x.set_title(f"{groupby[0]} {g.col_names[i]}")
-                for row in range(len(g.axes))
-                for i, x in enumerate(g.axes[row])
-            ]
-
+    
+    # Create a DataFrame with the data to plot
+    if isinstance(data, AnnData):
+        df = data.obs.copy()
+        for key in keys:
+            if key in data.var_names:
+                df[key] = data[:, key].X.flatten()
+    else:  # MuData
+        df = data.obs.copy()
+        for key in keys:
+            found = False
+            for mod in data.mod:
+                if key in data.mod[mod].var_names:
+                    df[key] = data.mod[mod][:, key].X.flatten()
+                    found = True
+                    break
+            if not found:
+                raise ValueError(f"Key '{key}' not found in any modality")
+    
+    # Plot histograms
+    n_cols = min(4, len(keys))
+    n_rows = int(np.ceil(len(keys) / n_cols))
+    fig, axes = plt.subplots(n_rows, n_cols, figsize=(4 * n_cols, 3 * n_rows))
+    axes = axes.flatten() if len(keys) > 1 else [axes]
+    
+    for i, key in enumerate(keys):
+        ax = axes[i]
+        if groupby is None:
+            sns.histplot(data=df, x=key, ax=ax, **kwags)
         else:
-            # 1 key, 2 groupby arguments
-            g = sns.FacetGrid(df, col=groupby[0], row=groupby[1], sharey=False, sharex=False)
-            g.map(hist, keys[0], **kwags)
-            [x.set_xlabel(keys[0]) for row in range(len(g.axes)) for i, x in enumerate(g.axes[row])]
-            [
-                x.set_title(f"{groupby[0]} {g.row_names[col]} | {groupby[1]} {g.row_names[row]}")
-                for row in range(len(g.axes))
-                for col, x in enumerate(g.axes[row])
-            ]
-
-    savefig_or_show("histogram_", show=show, save=save)
+            sns.histplot(data=df, x=key, hue=groupby, ax=ax, element="step", **kwags)
+        ax.set_title(key)
+    
+    # Remove empty subplots
+    for j in range(i + 1, len(axes)):
+        fig.delaxes(axes[j])
+    
+    plt.tight_layout()
+    savefig_or_show("histogram", show=show, save=save)
+    if show is False:
+        return axes[0] if len(keys) == 1 else axes
 
 
 def mofa_loadings(
