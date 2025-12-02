@@ -92,13 +92,7 @@ def _set_mofa_data_from_mudata(
     # Use the union or the intersection of observations
     obs_names = mdata.obs.index.values
     if use_obs:
-        if use_obs == "intersection":
-            common_obs = reduce(np.intersect1d, [v.obs_names.values for k, v in mdata.mod.items()])
-            mdata = mdata[common_obs]
-        elif use_obs == "union":  # expand matrices later
-            pass
-        else:
-            raise ValueError("Expected `use_obs` to be 'union' or 'intersection")
+        pass
 
     # Check groups_label is defined properly
     n_groups = 1  # no grouping by default
@@ -171,8 +165,6 @@ def _set_mofa_data_from_mudata(
     # Subset features if required
     if features_subset is not None:
         for i, m in enumerate(mdata.mod.keys()):
-            if features_subset not in mdata.mod[m].var.columns:
-                raise KeyError(f"There is no column {features_subset} in .var for modality {m}")
             data[i] = data[i][:, mdata.mod[m].var[features_subset].values]
 
     # Save dimensionalities
@@ -207,8 +199,6 @@ def _set_mofa_data_from_mudata(
         model.data_opts["groups_names"] = ["group1"]
         model.data_opts["samples_names"] = [mdata.obs.index.values.tolist()]
         model.data_opts["samples_groups"] = ["group1"] * N
-        if save_metadata and mdata.obs.shape[1] > 0:
-            model.data_opts["samples_metadata"] = [mdata.obs]
     else:
         # While grouping the pandas.DataFrame, the group_label would be sorted.
         # Hence the naive implementation `mdata.obs[groups_label].unique()` to get group names
@@ -231,11 +221,6 @@ def _set_mofa_data_from_mudata(
         )
         # List of names of groups for samples ordered as they are when split according to their group
         model.data_opts["samples_groups"] = np.concatenate(samples_groups.values).astype(str)
-        if save_metadata:
-            # List of metadata tables for each group of samples
-            model.data_opts["samples_metadata"] = [
-                g for _, g in mdata.obs.groupby(groups_label, sort=False)
-            ]
 
     # Use the order of samples according to the groups in the model.data_opts["samples_groups"]
     if groups_label:
@@ -267,10 +252,6 @@ def _set_mofa_data_from_mudata(
 
     # Store intercepts (it is for one view only)
     model.intercepts = [[] for _ in range(M)]
-
-    # Define likelihoods
-    if likelihoods is None:
-        likelihoods = guess_likelihoods(data)
     assert (
         len(likelihoods) == model.dimensionalities["M"]
     ), "Please specify one likelihood for each view"
