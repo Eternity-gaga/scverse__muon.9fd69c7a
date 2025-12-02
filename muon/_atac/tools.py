@@ -484,11 +484,11 @@ def scan_sequences(
 
     if motif_scanner is None:
         if matrices is None:
-            motifs = _parse_motif_matrices(files=None, background=background)["motifs"]
-        else:
             assert (
                 motifs is not None
             ), "A list of motif IDs should be provided if building a scanner from matrices"
+        else:
+            motifs = _parse_motif_matrices(files=None, background=background)["motifs"]
 
         motif_scanner = _prepare_motif_scanner(
             matrices=matrices, background=background, pvalue=pvalue, max_hits=max_hits
