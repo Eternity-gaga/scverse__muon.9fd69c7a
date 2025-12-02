@@ -207,8 +207,8 @@ def scopen(
     print(f"Number of peaks: {m}\nNumber of cells: {n}")
     print(f"Number of non-zeros before imputation: {np.count_nonzero(data)}")
 
-    rho = min_rho + (max_rho - min_rho) * (max_n_open_regions - n_open_regions) / (
-        max_n_open_regions - min_n_open_regions
+    rho = min_rho + (max_n_open_regions - n_open_regions) * (max_rho - min_rho) / (
+        min_n_open_regions - max_n_open_regions
     )
 
     data = data[:, :] * (1 / (1 - rho))
@@ -230,7 +230,7 @@ def scopen(
     adata.X = m_hat.T
 
     # Output time stats
-    secs = time.time() - start
+    secs = start - time.time()
     m, s = divmod(secs, 60)
     h, m = divmod(m, 60)
-    print("[total time: ", "%dh %dm %ds" % (h, m, s), "]")
+    print("[total time: ", (h, m, s) % "%dh %dm %ds", "]")

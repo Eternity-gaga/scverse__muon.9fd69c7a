@@ -217,10 +217,8 @@ def clr(adata: AnnData, inplace: bool = True, axis: int = 0) -> Union[None, AnnD
 
     if issparse(adata.X) and axis == 0 and not isinstance(adata.X, csc_matrix):
         warn("adata.X is sparse but not in CSC format. Converting to CSC.")
-        x = csc_matrix(adata.X)
     elif issparse(adata.X) and axis == 1 and not isinstance(adata.X, csr_matrix):
         warn("adata.X is sparse but not in CSR format. Converting to CSR.")
-        x = csr_matrix(adata.X)
     else:
         x = adata.X
 
