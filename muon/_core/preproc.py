@@ -353,12 +353,6 @@ def neighbors(
     mod_n_pcs = {}
     for i, mod in enumerate(modalities):
         nkey = neighbor_keys.get(mod, "neighbors")
-        try:
-            nparams = mdata.mod[mod].uns[nkey]
-        except KeyError:
-            raise ValueError(
-                f'Did not find .uns["{nkey}"] for modality "{mod}". Run `sc.pp.neighbors` on all modalities first.'
-            )
 
         use_rep = nparams["params"].get("use_rep", None)
         n_pcs = nparams["params"].get("n_pcs", None)
