@@ -740,8 +740,6 @@ def initialise_default_files(data: Union[AnnData, MuData], path: Union[str, Path
             warn(
                 "Pysam is not installed. To work with the fragments file please install pysam (pip install pysam)."
             )
-            if "files" not in adata.uns:
-                adata.uns["files"] = dict()
             adata.uns["files"]["fragments"] = default_fragments
 
 
