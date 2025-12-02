@@ -835,44 +835,6 @@ def count_fragments_features(
         strand_col = features.columns.values[np.where(f_cols == chrom_col)[0][0]]
 
     fragments = pysam.TabixFile(adata.uns["files"]["fragments"], parser=pysam.asBed())
-    try:
-        # List of lists matrix is quick and convenient to fill by row
-        mx = lil_matrix((n_features, n), dtype=int)
-
-        logging.info(
-            f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Counting fragments in {n} cells for {features.shape[0]} features..."
-        )
-
-        stranded = "Strand" in features.columns
-        for i in tqdm(range(n_features)):  # iterate over features (e.g. genes)
-            f = features.iloc[i]
-            if stranded and f[strand_col] == "-":
-                f_from = f[start_col] - extend_downstream
-                f_to = f[end_col] + extend_upstream
-            else:
-                f_from = f[start_col] - extend_upstream
-                f_to = f[end_col] + extend_downstream
-
-            for fr in fragments.fetch(f.Chromosome, f_from, f_to):
-                try:
-                    ind = adata.obs.index.get_loc(fr.name)  # cell barcode (e.g. GTCAGTCAGTCAGTCA-1)
-                    mx.rows[i].append(ind)
-                    mx.data[i].append(int(fr.score))  # number of cuts per fragment (e.g. 2)
-                except:
-                    pass
-
-        # Faster to convert to csr first and then transpose
-        mx = mx.tocsr().transpose()
-
-        return AnnData(X=mx, obs=adata.obs, var=features)
-
-    except Exception as e:
-        logging.error(e)
-        raise e
-
-    finally:
-        # The connection has to be closed
-        fragments.close()
 
 
 def tss_enrichment(
