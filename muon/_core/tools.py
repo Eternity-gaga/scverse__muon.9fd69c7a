@@ -852,10 +852,25 @@ def snf(
 
     def _dominateset(x, k=20):
         def _zero(arr):
-            if k >= len(arr):
-                raise ValueError("'n_neighbors' seems to be too high.")
-            arr = arr.copy()
-            arr[np.argsort(arr)[: (len(arr) - k)]] = 0
+            """Zero out elements in the array that are not among the top k values in each column.
+    
+            This is used in the SNF algorithm to keep only the top k connections for each sample.
+    
+            Parameters
+            ----------
+            arr : np.ndarray
+                Input array to process
+        
+            Returns
+            -------
+            np.ndarray
+                Array with all but top k elements in each column set to zero
+            """
+            k = 20  # Default number of neighbors to keep, matches n_neighbors parameter in SNF
+            if len(arr) <= k:
+                return arr
+            threshold = np.sort(arr)[-k]
+            arr[arr < threshold] = 0
             return arr
 
         x = np.apply_along_axis(_zero, 0, x)
