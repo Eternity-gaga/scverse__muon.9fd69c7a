@@ -169,10 +169,7 @@ def _make_slice_intervals(idx, maxsize=10000):
 def _l2norm(
     adata: AnnData, rep: Optional[Union[Iterable[str], str]] = None, n_pcs: Optional[int] = 0
 ):
-    X = _choose_representation(adata=adata, use_rep=rep, n_pcs=n_pcs)
-    sparse_X = issparse(X)
     if sparse_X:
-        X_norm = linalg.norm(X, ord=2, axis=1)
         norm = X / np.expand_dims(X_norm, axis=1)
         if not issparse(norm):
             norm = csr_matrix(norm)
