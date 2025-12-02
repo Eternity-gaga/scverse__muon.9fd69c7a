@@ -76,7 +76,6 @@ def _get_values(
 
     # .obs
     if key in data.obs.columns:
-        values = data.obs[key].values
         return _maybe_apply_obsmap(values, obsmap)
 
     # Handle composite keys, e.g. rna:n_counts
@@ -85,13 +84,11 @@ def _get_values(
         if ":" in key:
             maybe_mod, maybe_key = key.split(":", 1)
             if maybe_mod in data.mod:
-                key_mod = maybe_mod
-                mod_key = maybe_key
+                pass
 
     # Handle composite keys, e.g. X_umap:1
     obsm_key, obsm_index = None, None
     if ":" in key and key_mod is None and key not in data.var_names:
-        maybe_obsm_key, maybe_index = key.split(":", 1)
         if maybe_obsm_key in data.obsm:
             try:
                 maybe_index = int(maybe_index)
@@ -101,7 +98,6 @@ def _get_values(
                 raise ValueError(
                     f"Enumeration for the components in .obsm starts at 1, by convention."
                 )
-            obsm_key, obsm_index = maybe_obsm_key, maybe_index
 
     # .obsm
     if obsm_key:
@@ -142,7 +138,6 @@ def _get_values(
                         warnings.warn(
                             f"Attibute .raw is None for the modality {m}, using .X instead"
                         )
-                        use_raw = False
 
         if sum(key_in_mod.values()) == 0:
             pass  # not in var names
@@ -151,7 +146,6 @@ def _get_values(
                 f"var_name {key} is present in multiple modalities. Please make the var_names unique, e.g. by calling .var_names_make_unique()."
             )
         else:  # sum(key_in_mod.values()) == 1
-            use_mod = [m for m, v in key_in_mod.items() if v][0]
             if not data.obs_names.equals(data.mod[use_mod].obs_names) and obsmap is None:
                 obsmap = data.obsmap[use_mod]
             return _get_values(
@@ -160,7 +154,6 @@ def _get_values(
 
     elif isinstance(data, AnnData):
         if (use_raw is None or use_raw) and data.raw is not None and layer is None:
-            keysidx = data.raw.var.index.get_indexer_for([key])
             if keysidx == -1:
                 raise ValueError(f"Key {key} could not be found.")
             values = data.raw.X[:, keysidx[0]]
@@ -169,10 +162,8 @@ def _get_values(
 
         elif layer is not None and layer in data.layers:
             if layer in data.layers:
-                keysidx = data.var.index.get_indexer_for([key])
                 if keysidx == -1:
                     raise ValueError(f"Key {key} could not be found.")
-                values = data.layers[layer][:, keysidx[0]]
                 if use_raw:
                     warnings.warn(f"Layer='{layer}' superseded use_raw={use_raw}")
                 if len(keysidx) > 1:
