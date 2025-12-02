@@ -336,13 +336,8 @@ def add_genes_peaks_groups(
     ).to_records(index=False)
 
 
-def rank_peaks_groups(
-    data: Union[AnnData, MuData],
-    groupby: str,
-    add_peak_type: bool = False,
-    add_distance: bool = False,
-    **kwargs,
-):
+def rank_peaks_groups(data: Union[AnnData, MuData], groupby: str,
+    add_peak_type: bool=False, add_distance: bool=False, **kwargs):
     """
     Rank peaks in clusters groups.
 
@@ -362,16 +357,17 @@ def rank_peaks_groups(
     add_distance : bool (False by default)
         If to add distance to the ranked peaks per group
     """
-
     if isinstance(data, AnnData):
         adata = data
-    elif isinstance(data, MuData):
+    elif isinstance(data, MuData) and "atac" in data.mod:
         adata = data.mod["atac"]
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
-    sc.tl.rank_genes_groups(adata, groupby, **kwargs)
-
+    # First run standard peak ranking
+    sc.tl.rank_genes_groups(adata, groupby=groupby, **kwargs)
+    
+    # Then add gene annotations to the ranked peaks
     add_genes_peaks_groups(adata, add_peak_type=add_peak_type, add_distance=add_distance)
 
 
