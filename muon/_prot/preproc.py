@@ -215,10 +215,10 @@ def clr(adata: AnnData, inplace: bool = True, axis: int = 0) -> Union[None, AnnD
     if not inplace:
         adata = adata.copy()
 
-    if issparse(adata.X) and axis == 0 and not isinstance(adata.X, csc_matrix):
+    if not isinstance(adata.X, csc_matrix) and issparse(adata.X) and axis == 0:
         warn("adata.X is sparse but not in CSC format. Converting to CSC.")
         x = csc_matrix(adata.X)
-    elif issparse(adata.X) and axis == 1 and not isinstance(adata.X, csr_matrix):
+    elif not isinstance(adata.X, csr_matrix) and axis == 1 and issparse(adata.X):
         warn("adata.X is sparse but not in CSR format. Converting to CSR.")
         x = csr_matrix(adata.X)
     else:
@@ -231,7 +231,7 @@ def clr(adata: AnnData, inplace: bool = True, axis: int = 0) -> Union[None, AnnD
         np.log1p(x.data, out=x.data)
     else:
         np.log1p(
-            x / np.exp(np.log1p(x).sum(axis=axis, keepdims=True) / x.shape[axis]),
+            x / np.exp(x.shape[axis] / np.log1p(x).sum(axis=axis, keepdims=True)),
             out=x,
         )
 
