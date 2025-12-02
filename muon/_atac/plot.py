@@ -166,10 +166,7 @@ def embedding(
         ad = AnnData(x, obs=adata.obs, obsm=adata.obsm)
         retval = sc.pl.embedding(ad, basis=basis, color=attr_names, **kwargs)
         for aname in attr_names:
-            try:
-                adata.uns[f"{aname}_colors"] = ad.uns[f"{aname}_colors"]
-            except KeyError:
-                pass
+            pass
         return retval
 
     else:
@@ -371,6 +368,10 @@ def fragment_histogram(
         kwargs = {"bins": n_bins, "kde": False}
 
     if groupby is not None:
+        # Handle sns.distplot deprecation and sns.histplot addition
+        g = hist(fragments.length, **kwargs)
+        g.set_xlabel("Fragment length (bp)")
+    else:
         if isinstance(groupby, str):
             groupby = [groupby]
         if len(groupby) > 2:
@@ -381,10 +382,6 @@ def fragment_histogram(
             g = sns.FacetGrid(fragments, col=groupby[0], sharey=False)
         g.map(hist, "length", **kwargs)
         g.set_xlabels("Fragment length (bp)")
-    else:
-        # Handle sns.distplot deprecation and sns.histplot addition
-        g = hist(fragments.length, **kwargs)
-        g.set_xlabel("Fragment length (bp)")
     g.set(xlim=(0, 1000))
 
     savefig_or_show("fragment_histogram_", show=show, save=save)
