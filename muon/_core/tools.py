@@ -833,14 +833,6 @@ def snf(
         return w
 
     wall = []
-    for mod in mdata.mod:
-        nkey = neighbor_keys.get(mod, "neighbors")
-        # the key has to exists in every modality
-        if nkey not in mdata.mod[mod].uns:
-            raise ValueError(f"The key '{nkey}' is missing from the .uns slot of modality '{mod}'")
-        mod_distances = mdata.mod[mod].obsp[neighbors_params[mod]["distances_key"]]
-        w = _affinity_matrix(mod_distances, k=n_neighbors, sigma=sigma)
-        wall.append(w)
 
     def _normalize(x):
         row_sum_mdiag = x.sum(axis=1) - x.diagonal()
@@ -880,8 +872,6 @@ def snf(
                 if ki != j:
                     sumWJ = sumWJ + wall[ki]
             nextW[j] = np.dot(np.dot(new[j], (sumWJ / (len(wall) - 1))), new[j].T)
-        for j in range(len(wall)):
-            wall[j] = _normalize(nextW[j])
         logging.info(
             f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Done: iteration {ti} of {n_iterations}."
         )
