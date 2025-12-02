@@ -255,12 +255,8 @@ def dotplot(
     return None
 
 
-def tss_enrichment(
-    data: AnnData,
-    color: Optional[Union[str]] = None,
-    title: str = "TSS Enrichment",
-    ax: Optional[Axes] = None,
-):
+def tss_enrichment(data: AnnData, color: Optional[Union[str]]=None, title:
+    str='TSS Enrichment', ax: Optional[Axes]=None):
     """
     Plot relative enrichment scores around a TSS.
 
@@ -275,28 +271,23 @@ def tss_enrichment(
     ax
         A matplotlib axes object.
     """
-    ax = ax or plt.gca()
-
-    if color is not None:
-        if isinstance(color, str):
-            color = [color]
-
-        groups = data.obs.groupby(color)
-
-        for name, group in groups:
-            ad = data[group.index]
-            _tss_enrichment_single(ad, ax, label=name)
-    else:
+    if ax is None:
+        ax = plt.gca()
+    
+    if color is None:
         _tss_enrichment_single(data, ax)
-
-    # TODO Not sure how to best deal with plot returning/showing
+    else:
+        groups = data.obs[color].unique()
+        for group in groups:
+            group_data = data[data.obs[color] == group]
+            _tss_enrichment_single(group_data, ax, label=str(group))
+        ax.legend()
+    
     ax.set_title(title)
-    ax.set_xlabel("Distance from TSS, bp")
-    ax.set_ylabel("Average TSS enrichment score")
-    if color:
-        ax.legend(loc="upper right", title=", ".join(color))
-    plt.show()
-    return None
+    ax.set_xlabel('Distance from TSS')
+    ax.set_ylabel('Enrichment score')
+    
+    return ax
 
 
 def _tss_enrichment_single(data: AnnData, ax: Axes, sd: bool = False, *args, **kwargs):

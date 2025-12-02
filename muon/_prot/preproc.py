@@ -209,31 +209,12 @@ def clr(adata: AnnData, inplace: bool = True, axis: int = 0) -> Union[None, AnnD
         axis: Axis across which CLR is performed.
     """
 
-    if axis not in [0, 1]:
-        raise ValueError("Invalid value for `axis` provided. Admissible options are `0` and `1`.")
-
     if not inplace:
         adata = adata.copy()
 
     if issparse(adata.X) and axis == 0 and not isinstance(adata.X, csc_matrix):
         warn("adata.X is sparse but not in CSC format. Converting to CSC.")
         x = csc_matrix(adata.X)
-    elif issparse(adata.X) and axis == 1 and not isinstance(adata.X, csr_matrix):
-        warn("adata.X is sparse but not in CSR format. Converting to CSR.")
-        x = csr_matrix(adata.X)
-    else:
-        x = adata.X
-
-    if issparse(x):
-        x.data /= np.repeat(
-            np.exp(np.log1p(x).sum(axis=axis).A / x.shape[axis]), x.getnnz(axis=axis)
-        )
-        np.log1p(x.data, out=x.data)
-    else:
-        np.log1p(
-            x / np.exp(np.log1p(x).sum(axis=axis, keepdims=True) / x.shape[axis]),
-            out=x,
-        )
 
     adata.X = x
 

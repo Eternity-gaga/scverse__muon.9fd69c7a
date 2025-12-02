@@ -47,6 +47,8 @@ class set_options:
             self._apply(**{k: v for k, v in kwargs.items() if k in OPTIONS})
 
     def _apply(self, opts):
+        """TODO: Implement this function"""
+        global OPTIONS
         OPTIONS.update(opts)
 
     def __enter__(self):
