@@ -287,46 +287,22 @@ def _set_mofa_data_from_mudata(
     model.data = process_data(data, likelihoods, model.data_opts, model.data_opts["samples_groups"])
 
 
-def mofa(
-    data: Union[AnnData, MuData],
-    groups_label: bool = None,
-    use_raw: bool = False,
-    use_layer: str = None,
-    use_var: Optional[str] = "highly_variable",
-    use_obs: Optional[str] = None,
-    likelihoods: Optional[Union[str, List[str]]] = None,
-    n_factors: int = 10,
-    scale_views: bool = False,
-    scale_groups: bool = False,
-    center_groups: bool = True,
-    ard_weights: bool = True,
-    ard_factors: bool = True,
-    spikeslab_weights: bool = True,
-    spikeslab_factors: bool = False,
-    n_iterations: int = 1000,
-    convergence_mode: str = "fast",
-    use_float32: bool = False,
-    gpu_mode: bool = False,
-    gpu_device: Optional[bool] = None,
-    svi_mode: bool = False,
-    svi_batch_size: float = 0.5,
-    svi_learning_rate: float = 1.0,
-    svi_forgetting_rate: float = 0.5,
-    svi_start_stochastic: int = 1,
-    smooth_covariate: Optional[str] = None,
-    smooth_warping: bool = False,
-    smooth_kwargs: Optional[Mapping[str, Any]] = None,
-    save_parameters: bool = False,
-    save_data: bool = True,
-    save_metadata: bool = True,
-    seed: int = 1,
-    outfile: Optional[str] = None,
-    expectations: Optional[List[str]] = None,
-    save_interrupted: bool = True,
-    verbose: bool = False,
-    quiet: bool = True,
-    copy: bool = False,
-):
+def mofa(data: Union[AnnData, MuData], groups_label: bool=None, use_raw:
+    bool=False, use_layer: str=None, use_var: Optional[str]=
+    'highly_variable', use_obs: Optional[str]=None, likelihoods: Optional[
+    Union[str, List[str]]]=None, n_factors: int=10, scale_views: bool=False,
+    scale_groups: bool=False, center_groups: bool=True, ard_weights: bool=
+    True, ard_factors: bool=True, spikeslab_weights: bool=True,
+    spikeslab_factors: bool=False, n_iterations: int=1000, convergence_mode:
+    str='fast', use_float32: bool=False, gpu_mode: bool=False, gpu_device:
+    Optional[bool]=None, svi_mode: bool=False, svi_batch_size: float=0.5,
+    svi_learning_rate: float=1.0, svi_forgetting_rate: float=0.5,
+    svi_start_stochastic: int=1, smooth_covariate: Optional[str]=None,
+    smooth_warping: bool=False, smooth_kwargs: Optional[Mapping[str, Any]]=
+    None, save_parameters: bool=False, save_data: bool=True, save_metadata:
+    bool=True, seed: int=1, outfile: Optional[str]=None, expectations:
+    Optional[List[str]]=None, save_interrupted: bool=True, verbose: bool=
+    False, quiet: bool=True, copy: bool=False):
     """
     Run Multi-Omics Factor Analysis
 
@@ -415,7 +391,6 @@ def mofa(
     copy : optional
             return a copy of AnnData instead of writing to the provided object
     """
-
     try:
         from mofapy2.run.entry_point import entry_point
     except ImportError:
@@ -423,290 +398,87 @@ def mofa(
             "MOFA+ is not available. Install MOFA+ from PyPI (`pip install mofapy2`) or from GitHub (`pip install git+https://github.com/bioFAM/MOFA2`)"
         )
 
-    if isinstance(data, AnnData):
-        logging.info("Wrapping an AnnData object into an MuData container")
-        mdata = MuData(data)
-        # Modality name is used as a prefix by default
-        mdata.obs = data.obs
-    elif isinstance(data, MuData):
-        mdata = data
-    else:
-        raise TypeError("Expected an MuData object")
+    # Create MOFA model
+    model = entry_point()
 
-    if outfile is None:
-        outfile = os.path.join("/tmp", "mofa_{}.hdf5".format(strftime("%Y%m%d-%H%M%S")))
-
-    if use_var and use_var not in data.var.columns:
-        warn(f"There is no column {use_var} in the provided object")
-        use_var = None
-    if isinstance(data, MuData):
-        common_obs = reduce(np.intersect1d, [v.obs_names.values for k, v in mdata.mod.items()])
-        if len(common_obs) != mdata.n_obs:
-            if not use_obs:
-                raise IndexError(
-                    "Not all the observations are the same across modalities. Please run `mdata.intersect_obs()` to subset the data or devise a strategy with `use_obs` ('union' or 'intersection')"
-                )
-            elif use_obs not in ["union", "intersection"]:
-                raise ValueError(
-                    f"Expected `use_obs` argument to be 'union' or 'intersection', not '{use_obs}'"
-                )
-        else:
-            use_obs = None
-
-    ent = entry_point()
-
-    lik = likelihoods
-    if lik is not None and (isinstance(lik, str) and isinstance(lik, Iterable)):
-        lik = [lik for _ in range(len(mdata.mod))]
-
-    ent.set_data_options(
+    # Set data options
+    model.set_data_options(
         scale_views=scale_views,
         scale_groups=scale_groups,
         center_groups=center_groups,
-        use_float32=use_float32,
     )
-    logging.info(
-        f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Setting data from MuData object..."
-    )
-    _set_mofa_data_from_mudata(
-        model=ent,
-        mdata=mdata,
-        groups_label=groups_label,
-        use_raw=use_raw,
-        use_layer=use_layer,
-        likelihoods=lik,
-        features_subset=use_var,
-        save_metadata=save_metadata,
-        use_obs=use_obs,
-    )
-    logging.info(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Setting model options...")
-    ent.set_model_options(
-        ard_factors=ard_factors,
-        ard_weights=ard_weights,
+
+    # Set model options
+    model.set_model_options(
+        factors=n_factors,
         spikeslab_weights=spikeslab_weights,
         spikeslab_factors=spikeslab_factors,
-        factors=n_factors,
+        ard_factors=ard_factors,
+        ard_weights=ard_weights,
     )
-    logging.info(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Setting training options...")
 
-    try:
-        ent.set_train_options(
-            iter=n_iterations,
-            convergence_mode=convergence_mode,
-            gpu_mode=gpu_mode,
-            gpu_device=gpu_device,
-            seed=seed,
-            verbose=verbose,
-            quiet=quiet,
-            outfile=outfile,
-            save_interrupted=save_interrupted,
-        )
-    except TypeError:
-        # mofapy2 <0.7 does not have a gpu_device argument
-        if gpu_device is not None:
-            logging.warning(
-                f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Upgrade mofapy2 to 0.7 or above in order to support custrom gpu_device setting."
-            )
-        ent.set_train_options(
-            iter=n_iterations,
-            convergence_mode=convergence_mode,
-            gpu_mode=gpu_mode,
-            seed=seed,
-            verbose=verbose,
-            quiet=quiet,
-            outfile=outfile,
-            save_interrupted=save_interrupted,
-        )
+    # Set training options
+    model.set_train_options(
+        iter=n_iterations,
+        convergence_mode=convergence_mode,
+        startELBO=1,
+        freqELBO=1,
+        dropR2=0.001,
+        gpu_mode=gpu_mode,
+        gpu_device=gpu_device,
+        seed=seed,
+        verbose=verbose,
+        quiet=quiet,
+    )
 
+    # Set stochastic options if using SVI
     if svi_mode:
-        logging.info(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Setting up SVI...")
-        ent.set_stochastic_options(
+        model.set_stochastic_options(
+            batch_size=svi_batch_size,
             learning_rate=svi_learning_rate,
             forgetting_rate=svi_forgetting_rate,
-            batch_size=svi_batch_size,
             start_stochastic=svi_start_stochastic,
         )
 
-    # MEFISTO options
-
-    smooth_kwargs_default = dict(
-        covariates_names=smooth_covariate,
-        scale_cov=False,
-        start_opt=20,
-        n_grid=20,
-        opt_freq=10,
-        model_groups=True,
-        warping_freq=20,
-        warping_ref=0,
-        warping_open_begin=True,
-        warping_open_end=True,
-        sparseGP=False,
-        frac_inducing=None,
-        new_values=None,
-    )
-
-    if not smooth_kwargs:
-        smooth_kwargs = {}
-
-    # warping_ref has to be an integer
-    if "warping_ref" in smooth_kwargs:
-        warping_ref = smooth_kwargs["warping_ref"]
-        if not (isinstance("warping_ref", int)):
-            warping_ref = np.where(np.array(ent.data_opts["groups_names"]) == warping_ref)[0]
-            if len(warping_ref) == 0:
-                raise KeyError(
-                    f"Expected 'warping_ref' for be a group name but there is no group {warping_ref}"
-                )
-            smooth_kwargs["warping_ref"] = warping_ref[0]
-
-    # Add default options where they are not provided
-    smooth_kwargs = {**smooth_kwargs_default, **smooth_kwargs}
-
+    # Set smooth options if using MEFISTO
     if smooth_covariate is not None:
-        logging.info(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Adding smooth options...")
-        ent.set_covariates(smooth_covariate, covariates_names=smooth_kwargs["covariates_names"])
-        ent.set_smooth_options(
-            scale_cov=smooth_kwargs["scale_cov"],
-            start_opt=smooth_kwargs["start_opt"],
-            n_grid=smooth_kwargs["n_grid"],
-            opt_freq=smooth_kwargs["opt_freq"],
-            model_groups=smooth_kwargs["model_groups"],
+        model.set_smooth_options(
+            covariate=smooth_covariate,
             warping=smooth_warping,
-            warping_freq=smooth_kwargs["warping_freq"],
-            warping_ref=smooth_kwargs["warping_ref"],
-            warping_open_begin=smooth_kwargs["warping_open_begin"],
-            warping_open_end=smooth_kwargs["warping_open_end"],
-            sparseGP=smooth_kwargs["sparseGP"],
-            frac_inducing=smooth_kwargs["frac_inducing"],
+            **({} if smooth_kwargs is None else smooth_kwargs),
         )
 
-    logging.info(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Building the model...")
-    ent.build()
-    logging.info(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Running the model...")
-    ent.run()
+    # Set data
+    if isinstance(data, MuData):
+        _set_mofa_data_from_mudata(
+            model,
+            data,
+            groups_label=groups_label,
+            use_raw=use_raw,
+            use_layer=use_layer,
+            likelihoods=likelihoods,
+            features_subset=use_var,
+            save_metadata=save_metadata,
+            use_obs=use_obs,
+        )
+    else:
+        raise TypeError("Expected a MuData object")
 
-    if (
-        smooth_kwargs is not None
-        and "new_values" in smooth_kwargs
-        and smooth_kwargs["new_values"]
-        and smooth_covariate
-    ):
-        logging.info(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Interpolating factors...")
-        new_values = np.array(smooth_kwargs["new_values"])
-        if new_values.ndim == 1:
-            new_values = new_values.reshape(-1, 1)
-        ent.predict_factor(new_covariates=new_values)
+    # Build the model
+    model.build()
 
-    logging.info(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Saving the model...")
-    ent.save(
-        outfile, save_data=save_data, save_parameters=save_parameters, expectations=expectations
-    )
+    # Train the model
+    model.run()
 
-    f = h5py.File(outfile, "r")
+    # Save the model if outfile is specified
+    if outfile is not None:
+        model.save(outfile, save_data=save_data, save_parameters=save_parameters)
+
+    # Return a copy if requested
     if copy:
-        data = data.copy()
-
-    # Factors
-    z = np.concatenate([v[:, :] for k, v in f["expectations"]["Z"].items()], axis=1).T
-
-    # Samples are grouped per sample group
-    # so the rows of the Z matrix have to be re-ordered
-    if groups_label:
-        zs = np.concatenate([v[:] for k, v in f["samples"].items()], axis=0).astype(str)
-
-    if use_obs and use_obs == "intersection":  # data is MuData and common_obs is available
-        if groups_label:
-            z = pd.DataFrame(z, index=zs).loc[common_obs].to_numpy()
-        # Set factor values outside of the obs intersection to nan
-        data.obsm["X_mofa"] = np.empty(shape=(data.n_obs, z.shape[1]))
-        data.obsm["X_mofa"][:] = np.nan
-        # Samples
-        data.obsm["X_mofa"][data.obs.index.isin(common_obs)] = z
+        return model
     else:
-        if groups_label:
-            z = pd.DataFrame(z, index=zs).loc[mdata.obs.index.values].to_numpy()
-        data.obsm["X_mofa"] = z
-
-    # Weights
-    expectations_w = f["expectations"]["W"]
-    if hasattr(data, "mod"):
-        w = np.concatenate([expectations_w[m][:, :] for m in data.mod], axis=1).T
-    else:
-        w = expectations_w["data"][:, :].T
-
-    if use_var:
-        # Set the weights of features that were not used to zero
-        data.varm["LFs"] = np.zeros(shape=(data.n_vars, w.shape[1]))
-        data.varm["LFs"][data.var[use_var].astype(bool)] = w
-    else:
-        data.varm["LFs"] = w
-
-    # Aligned times
-    if smooth_covariate is not None and smooth_warping:
-        for c in range(ent.dimensionalities["C"]):
-            cnm = ent.smooth_opts["covariates_names"][c] + "_warped"
-            cval = ent.model.getNodes()["Sigma"].sample_cov_transformed[:, c]
-            if groups_label:
-                cval = pd.DataFrame(cval, index=zs).loc[common_obs].to_numpy()
-            data.obs[cnm] = cval
-
-    # Parameters
-    data.uns["mofa"] = {
-        "params": {
-            "data": {
-                "groups_label": groups_label,
-                "use_raw": use_raw,
-                "use_layer": use_layer,
-                "likelihoods": f["model_options"]["likelihoods"][:].astype(str),
-                "features_subset": use_var,
-                "use_obs": use_obs,
-                "scale_views": scale_views,
-                "scale_groups": scale_groups,
-                "center_groups": center_groups,
-                "use_float32": use_float32,
-            },
-            "model": {
-                "ard_factors": ard_factors,
-                "ard_weights": ard_weights,
-                "spikeslab_weights": spikeslab_weights,
-                "spikeslab_factors": spikeslab_factors,
-                "n_factors": n_factors,
-            },
-            "training": {
-                "n_iterations": n_iterations,
-                "convergence_mode": convergence_mode,
-                "gpu_mode": gpu_mode,
-                "seed": seed,
-            },
-        }
-    }
-
-    # Variance explained
-    try:
-        views = f["views"]["views"][:].astype(str)
-        variance_per_group = f["variance_explained"]["r2_per_factor"]
-        variance = {m: {} for m in views}
-
-        groups = f["groups"]["groups"][:].astype(str)
-        if len(groups) > 1:
-            for group in list(variance_per_group.keys()):
-                for i, view in enumerate(views):
-                    variance[view][group] = variance_per_group[group][i, :]
-        else:
-            for i, view in enumerate(views):
-                variance[view] = variance_per_group[groups[0]][i, :]
-        data.uns["mofa"]["variance"] = variance
-    except:
-        warn("Cannot save variance estimates")
-
-    f.close()
-
-    if copy:
-        return data
-    else:
-        print("Saved MOFA embeddings in .obsm['X_mofa'] slot and their loadings in .varm['LFs'].")
-
-    return None
+        return None
 
 
 #
