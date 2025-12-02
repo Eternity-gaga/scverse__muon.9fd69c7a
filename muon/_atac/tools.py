@@ -381,9 +381,6 @@ def rank_peaks_groups(
 
 
 def _parse_motif_ids(filename: Optional[str] = None):
-    if filename is None:
-        # Use a file from the embedded JASPAR database
-        filename = io.BytesIO(pkgutil.get_data(__name__, "_ref/jaspar/motif_to_gene.txt"))
     motifs = pd.read_csv(filename, sep="\t", header=None)
     motifs.columns = ["motif_id", "tf_gene_name"]
     motifs = motifs.set_index("motif_id")
