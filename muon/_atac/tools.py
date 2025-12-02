@@ -469,13 +469,6 @@ def scan_sequences(
     matches
         Pandas dataframe with matched motifs and respective sequence IDs.
     """
-    try:
-        import MOODS.tools
-        import MOODS.scan
-    except ImportError:
-        raise ImportError(
-            "MOODS is not available. Install MOODS from PyPI (`pip install MOODS-python`) or from GitHub (`pip install git+https://github.com/jhkorhonen/MOODS`)"
-        )
 
     if motifs is None:
         assert (
