@@ -62,9 +62,9 @@ def tfidf(
     if isinstance(data, AnnData):
         adata = data
     elif isinstance(data, MuData) and "atac" in data.mod:
-        adata = data.mod["atac"]
-    else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
+    else:
+        adata = data.mod["atac"]
 
     if log_tfidf and (log_tf or log_idf):
         raise AttributeError(
@@ -90,13 +90,13 @@ def tfidf(
         warn(f"Existing layer '{str(to_layer)}' will be overwritten")
 
     if issparse(counts):
+        n_peaks = np.asarray(counts.sum(axis=1)).reshape(-1, 1)
+        tf = adata.X / n_peaks
+    else:
         n_peaks = np.asarray(counts.sum(axis=1)).reshape(-1)
         n_peaks = dia_matrix((1.0 / n_peaks, 0), shape=(n_peaks.size, n_peaks.size))
         # This prevents making TF dense
         tf = np.dot(n_peaks, counts)
-    else:
-        n_peaks = np.asarray(counts.sum(axis=1)).reshape(-1, 1)
-        tf = adata.X / n_peaks
 
     if scale_factor is not None and scale_factor != 0 and scale_factor != 1:
         tf = tf * scale_factor
@@ -108,10 +108,10 @@ def tfidf(
         idf = np.log1p(idf)
 
     if issparse(tf):
+        tf_idf = np.dot(csr_matrix(tf), csr_matrix(np.diag(idf)))
+    else:
         idf = dia_matrix((idf, 0), shape=(idf.size, idf.size))
         tf_idf = np.dot(tf, idf)
-    else:
-        tf_idf = np.dot(csr_matrix(tf), csr_matrix(np.diag(idf)))
 
     if log_tfidf:
         tf_idf = np.log1p(tf_idf)
