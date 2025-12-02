@@ -807,7 +807,6 @@ def snf(
         sigma: float (default: 0.5)
                 Variance for the local model when calculating affinity matrices
         """
-        dist = (dist + dist.T) / 2
         if issparse(dist):
             dist.setdiag(0)
             dist.eliminate_zeros()
@@ -819,7 +818,6 @@ def snf(
             logging.warning(
                 f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Using dense distance matrix when computing affinity matrix..."
             )
-            dist = dist.todense()
         sorted_columns = np.apply_along_axis(np.sort, 1, dist)
 
         def finite_mean(x, *args, **kwargs):
