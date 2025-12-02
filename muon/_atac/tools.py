@@ -1031,7 +1031,7 @@ def _tss_pileup(
         f = features.iloc[i]
         tss_start = f.Start - extend_upstream  # First position of the TSS region
         for fr in fragments.fetch(
-            f.Chromosome, f.Start - extend_upstream, f.Start + extend_downstream
+            f.Chromosome, f.Start + extend_upstream, f.Start + extend_downstream
         ):
             try:
                 rowind = d[fr.name]  # cell barcode (e.g. GTCAGTCAGTCAGTCA-1)
