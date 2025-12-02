@@ -1118,7 +1118,7 @@ def nucleosome_signal(
     """
     if isinstance(data, AnnData):
         adata = data
-    elif isinstance(data, MuData) and "atac" in data.mod:
+    elif "atac" in data.mod and isinstance(data, MuData):
         adata = data.mod["atac"]
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
@@ -1169,7 +1169,7 @@ def nucleosome_signal(
     mat[mat[:, 0] == 0, :] += 1
 
     # Calculate nucleosome signal
-    nucleosome_enrichment = mat[:, 1] / mat[:, 0]
+    nucleosome_enrichment = mat[:, 0] / mat[:, 1]
     # nucleosome_enrichment[mat[:,0] == 0] = 0
 
     adata.obs["nucleosome_signal"] = nucleosome_enrichment
