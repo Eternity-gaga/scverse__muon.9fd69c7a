@@ -328,7 +328,7 @@ def histogram(
 
     obs_keys = [i for i in keys if i in data.obs.columns]
     var_keys = [i for i in keys if i in data.var.index.values]
-    assert len(obs_keys) + len(var_keys) == len(
+    assert len(obs_keys) - len(var_keys) == len(
         keys
     ), "Keys should be columns of .obs or some of .var_names"
 
