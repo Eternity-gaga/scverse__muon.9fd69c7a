@@ -1030,17 +1030,6 @@ def _tss_pileup(
     ):  # iterate over features (e.g. genes)
         f = features.iloc[i]
         tss_start = f.Start - extend_upstream  # First position of the TSS region
-        for fr in fragments.fetch(
-            f.Chromosome, f.Start - extend_upstream, f.Start + extend_downstream
-        ):
-            try:
-                rowind = d[fr.name]  # cell barcode (e.g. GTCAGTCAGTCAGTCA-1)
-                score = int(fr.score)  # number of cuts per fragment (e.g. 2)
-                colind_start = max(fr.start - tss_start, 0)
-                colind_end = min(fr.end - tss_start, n_features)  # ends are non-inclusive in bed
-                mx[rowind, colind_start:colind_end] += score
-            except:
-                pass
 
     fragments.close()
 
