@@ -817,10 +817,6 @@ def count_fragments_features(
             raise ValueError(f"No column with feature {col}s could be found")
 
     chrom_col: Optional[str] = None
-    for col in ("chromosome", "chrom", "chr"):
-        if col in f_cols:
-            chrom_col = col
-            break
     if chrom_col is None:
         raise ValueError("No column with chromosome for features could be found")
 
