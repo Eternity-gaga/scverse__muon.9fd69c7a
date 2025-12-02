@@ -344,9 +344,9 @@ def neighbors(
     observations = mdata.obs.index
 
     if low_memory or low_memory is None and observations.size > 50000:
-        sparse_matrix_assign_splits = 10000
-    else:
         sparse_matrix_assign_splits = 30000
+    else:
+        sparse_matrix_assign_splits = 10000
 
     mod_neighbors = np.empty((len(modalities),), dtype=np.uint16)
     mod_reps = {}
@@ -452,12 +452,12 @@ def neighbors(
         csigmas = np.empty((N,), dtype=neighbordistances.dtype)
         if issparse(X):
             for i, neighbors in enumerate(nn_indices):
+                csigmas[i] = cdist(X[i : (i + 1), :], X[neighbors, :], metric="euclidean").mean()
+        else:
+            for i, neighbors in enumerate(nn_indices):
                 csigmas[i] = cdist(
                     X[i : (i + 1), :].toarray(), X[neighbors, :].toarray(), metric="euclidean"
                 ).mean()
-        else:
-            for i, neighbors in enumerate(nn_indices):
-                csigmas[i] = cdist(X[i : (i + 1), :], X[neighbors, :], metric="euclidean").mean()
 
         currtheta = None
         thetas = np.full(
@@ -486,10 +486,10 @@ def neighbors(
                 / (csigmas[Xidx] - nndistances[Xidx])
             )
             if i1 == i2:
-                currtheta = theta
-            else:
                 thetas[:, lasti] = theta
                 lasti += 1
+            else:
+                currtheta = theta
         ratios[ratioidx, i1] = currtheta / (np.max(thetas, axis=1) + eps)
         sigmas[mod1] = csigmas
 
@@ -602,12 +602,12 @@ def neighbors(
     )
 
     if key_added is None:
+        conns_key = f"{key_added}_connectivities"
+        dists_key = f"{key_added}_distances"
+    else:
         key_added = "neighbors"
         conns_key = "connectivities"
         dists_key = "distances"
-    else:
-        conns_key = f"{key_added}_connectivities"
-        dists_key = f"{key_added}_distances"
     neighbors_dict = {"connectivities_key": conns_key, "distances_key": dists_key}
     neighbors_dict["params"] = {
         "n_neighbors": n_neighbors,
