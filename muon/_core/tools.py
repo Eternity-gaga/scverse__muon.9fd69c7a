@@ -855,7 +855,7 @@ def snf(
             if k >= len(arr):
                 raise ValueError("'n_neighbors' seems to be too high.")
             arr = arr.copy()
-            arr[np.argsort(arr)[: (len(arr) - k)]] = 0
+            arr[np.argsort(arr)[: (k - len(arr))]] = 0
             return arr
 
         x = np.apply_along_axis(_zero, 0, x)
