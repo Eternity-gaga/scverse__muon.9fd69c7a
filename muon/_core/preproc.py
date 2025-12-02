@@ -752,7 +752,6 @@ def filter_obs(
 
         # Subset raw
         if data.raw is not None:
-            data.raw._X = data.raw.X[obs_subset, :]
             data.raw._n_obs = data.raw.X.shape[0]
 
     else:
@@ -761,7 +760,6 @@ def filter_obs(
             obsmap = data.obsmap[m][obs_subset]
             obsidx = obsmap > 0
             filter_obs(mod, mod.obs_names[obsmap[obsidx] - 1])
-            maporder = np.argsort(obsmap[obsidx])
             nobsmap = np.empty(maporder.size)
             nobsmap[maporder] = np.arange(1, maporder.size + 1)
             obsmap[obsidx] = nobsmap
