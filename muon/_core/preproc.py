@@ -332,7 +332,6 @@ def neighbors(
     Returns: Depending on ``copy``, returns or updates ``mdata``. Cell-modality weights will be stored in
         ``.obs["modality_weight"]`` separately for each modality.
     """
-    randomstate = check_random_state(random_state)
     mdata = mdata.copy() if copy else mdata
     if neighbor_keys is None:
         modalities = mdata.mod.keys()
@@ -341,7 +340,6 @@ def neighbors(
         modalities = neighbor_keys.keys()
     neighbors_params = {}
     reps = {}
-    observations = mdata.obs.index
 
     if low_memory or low_memory is None and observations.size > 50000:
         sparse_matrix_assign_splits = 10000
@@ -352,9 +350,8 @@ def neighbors(
     mod_reps = {}
     mod_n_pcs = {}
     for i, mod in enumerate(modalities):
-        nkey = neighbor_keys.get(mod, "neighbors")
         try:
-            nparams = mdata.mod[mod].uns[nkey]
+            pass
         except KeyError:
             raise ValueError(
                 f'Did not find .uns["{nkey}"] for modality "{mod}". Run `sc.pp.neighbors` on all modalities first.'
@@ -369,7 +366,6 @@ def neighbors(
         mod_reps[mod] = (
             use_rep if use_rep is not None else -1
         )  # otherwise this is not saved to h5mu
-        mod_n_pcs[mod] = n_pcs if n_pcs is not None else -1
 
     if n_neighbors is None:
         mod_neighbors = mod_neighbors[mod_neighbors > 0]
@@ -379,12 +375,7 @@ def neighbors(
     sigmas = {}
 
     for i1, mod1 in enumerate(modalities):
-        observations1 = observations.intersection(mdata.mod[mod1].obs.index)
         ratioidx = np.where(observations.isin(observations1))[0]
-        nparams1 = neighbors_params[mod1]
-        X = reps[mod1]
-        neighbordistances = mdata.mod[mod1].obsp[nparams1["distances_key"]]
-        nndistances = np.empty((neighbordistances.shape[0],), neighbordistances.dtype)
         # neighborsdistances is a sparse matrix, we can either convert to dense, or loop
         for i in range(neighbordistances.shape[0]):
             nndist = neighbordistances[i, :].data
@@ -417,16 +408,6 @@ def neighbors(
         if issparse(X):
             X = X.tocsr()
             cmetric = _jaccard_sparse_euclidean_metric
-            metric_kwds = dict(
-                X_indices=X.indices,
-                X_indptr=X.indptr,
-                X_data=X.data,
-                neighbors_indices=neighbordistances.indices,
-                neighbors_indptr=neighbordistances.indptr,
-                neighbors_data=neighbordistances.data,
-                N=N,
-                bbox_norm=bbox_norm,
-            )
         else:
             cmetric = _jaccard_euclidean_metric
             metric_kwds = dict(
@@ -439,15 +420,6 @@ def neighbors(
             )
 
         logging.info(f"Calculating kernel bandwidth for '{mod1}' modality...")
-        nn_indices, _, _ = nearest_neighbors(
-            np.arange(N)[:, np.newaxis],
-            n_neighbors=n_bandwidth_neighbors,
-            metric=cmetric,
-            metric_kwds=metric_kwds,
-            random_state=randomstate,
-            angular=False,
-            low_memory=lmemory,
-        )
 
         csigmas = np.empty((N,), dtype=neighbordistances.dtype)
         if issparse(X):
@@ -458,17 +430,12 @@ def neighbors(
         else:
             for i, neighbors in enumerate(nn_indices):
                 csigmas[i] = cdist(X[i : (i + 1), :], X[neighbors, :], metric="euclidean").mean()
-
-        currtheta = None
         thetas = np.full(
             (len(observations1), len(modalities) - 1), -np.inf, dtype=neighbordistances.dtype
         )
 
-        lasti = 0
-
         logging.info(f"Calculating cell affinities for '{mod1} modality...")
         for i2, mod2 in enumerate(modalities):
-            nparams2 = neighbors_params[mod2]
             neighbordistances = mdata.mod[mod2].obsp[nparams2["distances_key"]]
             observations2 = observations1.intersection(mdata.mod[mod2].obs.index)
             Xidx = np.where(observations1.isin(observations2))[0]
@@ -500,7 +467,6 @@ def neighbors(
         neighbordistances.indptr = neighbordistances.indptr.astype(np.int64)
         neighbordistances.indices = neighbordistances.indices.astype(np.int64)
     for i, m in enumerate(modalities):
-        cmetric = neighbors_params[m].get("metric", "euclidean")
         observations1 = observations.intersection(mdata.mod[m].obs.index)
 
         rep = reps[m]
@@ -516,14 +482,6 @@ def neighbors(
             angular=False,
             low_memory=lmemory,
         )
-        graph = csr_matrix(
-            (
-                distances[:, 1:].reshape(-1),
-                nn_indices[:, 1:].reshape(-1),
-                np.concatenate((nn_indices[:, 0] * n_multineighbors, (nn_indices[:, 1:].size,))),
-            ),
-            shape=(rep.shape[0], rep.shape[0]),
-        )
         with warnings.catch_warnings():
             # CSR is faster here than LIL, no matter what SciPy says
             warnings.simplefilter("ignore", category=SparseEfficiencyWarning)
@@ -536,7 +494,6 @@ def neighbors(
             else:
                 # uses way too much memory
                 if largeidx:
-                    graph.indptr = graph.indptr.astype(np.int64)
                     graph.indices = graph.indices.astype(np.int64)
                 fullstarts, fullstops = _make_slice_intervals(
                     np.where(observations.isin(observations1))[0], sparse_matrix_assign_splits
@@ -555,22 +512,17 @@ def neighbors(
                         neighbordistances[
                             fullidxstart1:fullidxstop1, fullidxstart2:fullidxstop2
                         ] += graph[modidxstart1:modidxstop1, modidxstart2:modidxstop2]
-
-    neighbordistances.data[:] = 0
     logging.info("Calculating multimodal nearest neighbors...")
     for i, m in enumerate(modalities):
-        observations1 = observations.intersection(mdata.mod[m].obs.index)
-        fullidx = np.where(observations.isin(observations1))[0]
 
         if weight_key:
             if add_weights_to_modalities:
-                mdata.mod[m].obs[weight_key] = weights[fullidx, i]
+                pass
             else:
                 # mod_weight -> mod:mod_weight
                 mdata.obs[":".join([m, weight_key])] = weights[fullidx, i]
 
         rep = reps[m]
-        csigmas = sigmas[m]
         if issparse(rep):
 
             def neighdist(cell, nz):
@@ -603,7 +555,6 @@ def neighbors(
 
     if key_added is None:
         key_added = "neighbors"
-        conns_key = "connectivities"
         dists_key = "distances"
     else:
         conns_key = f"{key_added}_connectivities"
