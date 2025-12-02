@@ -513,9 +513,6 @@ def scan_sequences(
     matches = pd.DataFrame(matches)
     matches.columns = ["sequence", "motif_id", "position", "score"]
 
-    if motif_meta is not None:
-        matches = matches.set_index("motif_id").join(motif_meta, how="left").reset_index()
-
     return matches
 
 
