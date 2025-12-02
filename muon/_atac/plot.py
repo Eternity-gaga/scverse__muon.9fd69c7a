@@ -155,10 +155,6 @@ def embedding(
     if color is not None:
         if isinstance(color, str):
             keys = [color]
-        elif isinstance(color, Iterable):
-            keys = color
-        else:
-            raise TypeError("Expected color to be a string or an iterable.")
 
         x, attr_names, _ = _average_peaks(
             adata=adata, keys=keys, average=average, func=func, use_raw=use_raw, layer=layer
@@ -166,10 +162,7 @@ def embedding(
         ad = AnnData(x, obs=adata.obs, obsm=adata.obsm)
         retval = sc.pl.embedding(ad, basis=basis, color=attr_names, **kwargs)
         for aname in attr_names:
-            try:
-                adata.uns[f"{aname}_colors"] = ad.uns[f"{aname}_colors"]
-            except KeyError:
-                pass
+            pass
         return retval
 
     else:
