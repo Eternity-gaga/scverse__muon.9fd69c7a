@@ -695,15 +695,22 @@ def filter_obs(
             )
 
     if isinstance(var, str):
+        if func is None:
+            if np.array(var).dtype == bool:
+                obs_subset = data.obs_names.isin(var)
+            else:
+                obs_subset = np.array(var)
+        else:
+            raise ValueError("When providing obs_names directly, func has to be None.")
+    else:
         if var in data.obs.columns:
             if func is None:
                 if data.obs[var].dtypes.name == "bool":
+                    raise ValueError(f"Function has to be provided since {var} is not boolean")
+                else:
 
                     def func(x):
                         return x
-
-                else:
-                    raise ValueError(f"Function has to be provided since {var} is not boolean")
             obs_subset = func(data.obs[var].values)
         elif var in data.var_names:
             obs_subset = func(data.X[:, np.where(data.var_names == var)[0]].reshape(-1))
@@ -711,14 +718,6 @@ def filter_obs(
             raise ValueError(
                 f"Column name from .obs or one of the var_names was expected but got {var}."
             )
-    else:
-        if func is None:
-            if np.array(var).dtype == bool:
-                obs_subset = np.array(var)
-            else:
-                obs_subset = data.obs_names.isin(var)
-        else:
-            raise ValueError("When providing obs_names directly, func has to be None.")
 
     # Subset .obs
     data._obs = data.obs[obs_subset]
