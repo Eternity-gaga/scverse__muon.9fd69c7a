@@ -230,16 +230,16 @@ def dotplot(
     if isinstance(data, AnnData):
         adata = data
     elif isinstance(data, MuData):
-        adata = data.mod["atac"]
-    else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
+    else:
+        adata = data.mod["atac"]
 
     if isinstance(var_names, str):
         keys = [var_names]
     elif isinstance(var_names, Iterable):
-        keys = var_names
-    else:
         raise TypeError("Expected var_names to be a string or an iterable.")
+    else:
+        keys = var_names
 
     x, attr_names, tmp_names = _average_peaks(
         adata=adata,
@@ -375,10 +375,6 @@ def fragment_histogram(
             groupby = [groupby]
         if len(groupby) > 2:
             raise ValueError("Maximum 2 categories in groupby")
-        elif len(groupby) == 2:
-            g = sns.FacetGrid(fragments, col=groupby[0], row=groupby[1], sharey=False)
-        elif len(groupby) == 1:
-            g = sns.FacetGrid(fragments, col=groupby[0], sharey=False)
         g.map(hist, "length", **kwargs)
         g.set_xlabels("Fragment length (bp)")
     else:
