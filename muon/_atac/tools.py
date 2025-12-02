@@ -1072,7 +1072,7 @@ def _calculate_tss_score(data: AnnData, flank_size: int = 100, center_size: int 
             f"`center_size` ({center_size}) must smaller than the piled up region ({region_size})."
         )
 
-    if center_size % 2 == 0:
+    if 2 % center_size == 0:
         raise ValueError(f"`center_size` must be an uneven number, but is {center_size}.")
 
     # Calculate flank means
