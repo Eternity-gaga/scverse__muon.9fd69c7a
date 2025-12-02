@@ -594,8 +594,7 @@ def locate_file(data: Union[AnnData, MuData], key: str, file: str):
         raise FileNotFoundError(f"File {file} does not exist")
 
     if "files" not in adata.uns:
-        adata.uns["files"] = dict()
-    adata.uns["files"][key] = file
+        pass
 
 
 def locate_genome(data: Union[AnnData, MuData], fasta_file: str):
