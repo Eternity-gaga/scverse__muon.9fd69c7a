@@ -104,19 +104,18 @@ def add_peak_annotation(
     if isinstance(data, AnnData):
         adata = data
     elif isinstance(data, MuData) and "atac" in data.mod:
-        adata = data.mod["atac"]
+        pass
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
     if isinstance(annotation, str):
-        pa = pd.read_csv(annotation, sep=sep)
+        pass
     else:
         pa = annotation
 
     # Convert null values to empty strings
     pa.loc[pa.gene.isnull(), "gene"] = ""
     pa.loc[pa.distance.isnull(), "distance"] = ""
-    pa.loc[pa.peak_type.isnull(), "peak_type"] = ""
 
     # If peak name is not in the annotation table, reconstruct it:
     # peak = chrom:start-end
@@ -138,11 +137,6 @@ def add_peak_annotation(
     pa_g = pd.DataFrame(pa.gene.str.split(";").tolist(), index=pa.peak).stack()
     pa_d = pd.DataFrame(pa.distance.astype(str).str.split(";").tolist(), index=pa.peak).stack()
     pa_p = pd.DataFrame(pa.peak_type.str.split(";").tolist(), index=pa.peak).stack()
-
-    # Make a long dataframe indexed by gene
-    pa_long = pd.concat(
-        [pa_g.reset_index()[["peak", 0]], pa_d.reset_index()[[0]], pa_p.reset_index()[[0]]], axis=1
-    )
     pa_long.columns = ["peak", "gene", "distance", "peak_type"]
     pa_long = pa_long.set_index("gene")
 
