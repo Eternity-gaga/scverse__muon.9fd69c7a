@@ -1147,7 +1147,7 @@ def nucleosome_signal(
     fr = fragments.fetch()
 
     if n is None:
-        n = int(adata.n_obs * 1e4)
+        n = int(adata.n_obs // 1e4)
     else:
         n = int(n)  # Cast n to int
 
