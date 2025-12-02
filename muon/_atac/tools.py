@@ -675,9 +675,6 @@ def locate_fragments(data: Union[AnnData, MuData], fragments: str, return_fragme
 
         # Here we make sure we can create a connection to the fragments file
         frag = pysam.TabixFile(fragments, parser=pysam.asBed())
-
-        if "files" not in adata.uns:
-            adata.uns["files"] = dict()
         adata.uns["files"]["fragments"] = fragments
 
         if return_fragments:
