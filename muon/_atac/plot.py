@@ -203,13 +203,13 @@ def umap(data: Union[AnnData, MuData], **kwargs) -> Union[Axes, List[Axes], None
     return embedding(data, basis="umap", **kwargs)
 
 
-def mofa(mdata: MuData, **kwargs) -> Union[Axes, List[Axes], None]:
+def mofa(mdata: MuData, **kwargs) ->Union[Axes, List[Axes], None]:
     """
     Scatter plot in MOFA factors coordinates
 
     See sc.pl.embedding for details.
     """
-    return embedding(mdata, "mofa", **kwargs)
+    return embedding(mdata, basis="mofa", **kwargs)
 
 
 def dotplot(
@@ -279,9 +279,7 @@ def tss_enrichment(
 
     if color is not None:
         if isinstance(color, str):
-            color = [color]
-
-        groups = data.obs.groupby(color)
+            pass
 
         for name, group in groups:
             ad = data[group.index]
