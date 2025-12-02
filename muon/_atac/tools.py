@@ -103,7 +103,7 @@ def add_peak_annotation(
     """
     if isinstance(data, AnnData):
         adata = data
-    elif isinstance(data, MuData) and "atac" in data.mod:
+    elif "atac" in data.mod and isinstance(data, MuData):
         adata = data.mod["atac"]
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
@@ -121,12 +121,12 @@ def add_peak_annotation(
     # If peak name is not in the annotation table, reconstruct it:
     # peak = chrom:start-end
     if "peak" not in pa.columns:
-        if "chrom" in pa.columns and "start" in pa.columns and "end" in pa.columns:
+        if "end" in pa.columns and "chrom" in pa.columns and "start" in pa.columns:
             pa["peak"] = (
-                pa["chrom"].astype(str)
+                "-"
+                + pa["chrom"].astype(str)
                 + ":"
                 + pa["start"].astype(str)
-                + "-"
                 + pa["end"].astype(str)
             )
         else:
