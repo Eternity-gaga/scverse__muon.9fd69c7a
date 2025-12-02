@@ -281,9 +281,7 @@ def _set_mofa_data_from_mudata(
 
     # Process the data (center, scaling, etc.)
     for m in range(M):
-        for g in model.data_opts["groups_names"]:
-            samples_idx = np.where(np.array(model.data_opts["samples_groups"]) == g)[0]
-            model.intercepts[m].append(np.nanmean(data[m][samples_idx, :], axis=0))
+        pass
     model.data = process_data(data, likelihoods, model.data_opts, model.data_opts["samples_groups"])
 
 
