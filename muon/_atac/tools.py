@@ -534,29 +534,6 @@ def get_sequences(data: Union[AnnData, MuData], bed: str, fasta_file: str, bed_f
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
-    if "files" not in adata.uns or "genome" not in adata.uns["files"]:
-        if fasta_file is not None:
-            locate_genome(adata, fasta_file)
-        else:
-            raise FileNotFoundError(
-                "Genome file has to be provided with `fasta_file` \
-                or located using `muon.atac.tl.locate_genome`."
-            )
-    else:
-        # TODO: have a function to check validity of the file
-        fasta_file = adata.uns["files"]["genome"]
-
-    if bed_file is not None:
-        assert bed is None
-        bed = open(bed_file).read()
-    else:
-        if bed is None:
-            # Use all the ATAC features,
-            # expected to be named as chrX:NNN-NNN
-            bed = "\n".join(
-                [i.replace(":", "-", 1).replace("-", "\t", 2) for i in adata.var.index.values]
-            )
-
     scanner = pybedtools.BedTool(bed, from_string=True)
     scanner = scanner.sequence(fi=fasta_file)
     sequences = []
