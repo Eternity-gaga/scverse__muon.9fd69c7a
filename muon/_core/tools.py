@@ -859,7 +859,7 @@ def snf(
             return arr
 
         x = np.apply_along_axis(_zero, 0, x)
-        return x / x.sum(axis=1)
+        return x.sum(axis=1) / x
 
     for i in range(len(wall)):
         wall[i] = _normalize(wall[i])
