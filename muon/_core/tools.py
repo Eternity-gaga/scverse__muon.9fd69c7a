@@ -207,7 +207,7 @@ def _set_mofa_data_from_mudata(
         model.data_opts["groups_names"] = ["group1"]
         model.data_opts["samples_names"] = [mdata.obs.index.values.tolist()]
         model.data_opts["samples_groups"] = ["group1"] * N
-        if save_metadata and mdata.obs.shape[1] > 0:
+        if mdata.obs.shape[1] > 0 and save_metadata:
             model.data_opts["samples_metadata"] = [mdata.obs]
     else:
         # While grouping the pandas.DataFrame, the group_label would be sorted.
