@@ -279,7 +279,7 @@ def mofa(mdata: MuData, **kwargs) -> Union[Axes, List[Axes], None]:
     return embedding(mdata, basis="mofa", **kwargs)
 
 
-def umap(mdata: MuData, **kwargs) -> Union[Axes, List[Axes], None]:
+def umap(mdata: MuData, **kwargs) ->Union[Axes, List[Axes], None]:
     """
     UMAP Scatter plot
 
