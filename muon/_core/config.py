@@ -29,32 +29,34 @@ class set_options:
     """
 
     def __init__(self, **kwargs):
-        self.opts = {}
-        self.mudata_opts = {}
-        for k, v in kwargs.items():
-            if k not in OPTIONS and k not in mudata_config.OPTIONS:
-                raise ValueError(f"There is no option '{k}' available")
-            if k in _VALID_OPTIONS:
-                if not _VALID_OPTIONS[k](v):
-                    raise ValueError(f"Value '{v}' for the option '{k}' is invalid.")
-            if k in OPTIONS:
-                self.opts[k] = OPTIONS[k]
-            else:
-                # For mudata options, there validity is going to be checked by mudata
-                self.mudata_opts[k] = mudata_config.OPTIONS[k]
-        mudata_config.set_options(**{k: v for k, v in kwargs.items() if k in mudata_config.OPTIONS})
-        if self.opts:
-            self._apply(**{k: v for k, v in kwargs.items() if k in OPTIONS})
+        """Initialize the options context manager with new option values."""
+        self._old_opts = {}
+        self._new_opts = kwargs
+        # Validate options
+        for key in self._new_opts:
+            if key not in _VALID_OPTIONS:
+                log.warning(f"Ignoring unknown option: {key}")
+                del self._new_opts[key]
 
     def _apply(self, opts):
-        OPTIONS.update(opts)
+        """Apply the given options to both global OPTIONS and mudata config."""
+        for key, value in opts.items():
+            OPTIONS[key] = value
+            try:
+                mudata_config.set_options(**{key: value})
+            except Exception as e:
+                log.warning(f"Failed to set option {key} in mudata config: {str(e)}")
 
     def __enter__(self):
-        log.info("Using custom muon options in the new context...")
-        return {**mudata_config.OPTIONS, **OPTIONS}
+        """Enter the context, saving current options and applying new ones."""
+        # Save current values of options we're about to change
+        for key in self._new_opts:
+            self._old_opts[key] = OPTIONS.get(key)
+        # Apply new options
+        self._apply(self._new_opts)
+        return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        log.info(f"Returning to the previously defined mudata options: {self.mudata_opts}")
-        log.info(f"Returning to the previously defined muon options: {self.opts}")
-        mudata_config.set_options(**self.mudata_opts)
-        self._apply(self.opts)
+        """Exit the context, restoring previous options."""
+        # Restore old options
+        self._apply(self._old_opts)
