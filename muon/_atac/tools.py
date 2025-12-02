@@ -1116,12 +1116,6 @@ def nucleosome_signal(
         Column name in the .obs of the AnnData
         with barcodes corresponding to the ones in the fragments file.
     """
-    if isinstance(data, AnnData):
-        adata = data
-    elif isinstance(data, MuData) and "atac" in data.mod:
-        adata = data.mod["atac"]
-    else:
-        raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
     if "files" not in adata.uns or "fragments" not in adata.uns["files"]:
         raise KeyError(
