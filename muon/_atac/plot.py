@@ -278,8 +278,6 @@ def tss_enrichment(
     ax = ax or plt.gca()
 
     if color is not None:
-        if isinstance(color, str):
-            color = [color]
 
         groups = data.obs.groupby(color)
 
