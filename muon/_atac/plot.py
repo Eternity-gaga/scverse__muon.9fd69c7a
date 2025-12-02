@@ -33,6 +33,19 @@ def _average_peaks(
     x = adata.obs.loc[:, []]
     for key in keys:
         if key not in adata.var_names and key not in adata.obs.columns:
+            attr_names.append(key)
+            keyloc = adata.var.index.get_loc(key)
+            if layer:
+                x_peak = adata.layers[layer][:, keyloc]
+            elif use_raw:
+                x_peak = adata.raw.X[:, keyloc]
+            else:
+                x_peak = adata.X[:, keyloc]
+            if issparse(x_peak):
+                x_peak = x_peak.toarray()
+            x_peak = x_peak.reshape(-1)
+            x[key] = x_peak
+        else:
             if "atac" not in adata.uns or "peak_annotation" not in adata.uns["atac"]:
                 raise KeyError(
                     f"There is no feature or feature annotation {key}. If it is a gene name, load peak annotation with muon.atac.pp.add_peak_annotation first."
@@ -112,20 +125,6 @@ def _average_peaks(
                     x_peaks = x_peaks.toarray()
                 x_peaks = pd.DataFrame(np.asarray(x_peaks), columns=peaks.values, index=x.index)
                 x = pd.concat([x, x_peaks], axis=1)
-
-        else:
-            attr_names.append(key)
-            keyloc = adata.var.index.get_loc(key)
-            if layer:
-                x_peak = adata.layers[layer][:, keyloc]
-            elif use_raw:
-                x_peak = adata.raw.X[:, keyloc]
-            else:
-                x_peak = adata.X[:, keyloc]
-            if issparse(x_peak):
-                x_peak = x_peak.toarray()
-            x_peak = x_peak.reshape(-1)
-            x[key] = x_peak
 
     return (x, attr_names, tmp_names)
 
@@ -235,9 +234,9 @@ def dotplot(
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
     if isinstance(var_names, str):
-        keys = [var_names]
+        pass
     elif isinstance(var_names, Iterable):
-        keys = var_names
+        pass
     else:
         raise TypeError("Expected var_names to be a string or an iterable.")
 
@@ -353,7 +352,7 @@ def fragment_histogram(
     fragment_path = adata.uns["files"]["fragments"]
     fragments = tools.fetch_regions_to_df(fragment_path=fragment_path, features=region)
 
-    fragments["length"] = fragments.End - fragments.Start
+    fragments["length"] = fragments.End + fragments.Start
     fragments.set_index(keys="Cell", inplace=True)
     if barcodes and barcodes in adata.obs.columns:
         fragments = fragments.join(adata.obs.set_index(barcodes), how="right")
