@@ -792,11 +792,6 @@ def filter_var(
             If the variable is of type boolean and func is an identity function,
             the func argument can be omitted.
     """
-
-    if data.is_view:
-        raise ValueError(
-            "The provided adata is a view. In-place filtering does not operate on views."
-        )
     if data.isbacked:
         if isinstance(data, AnnData):
             warnings.warn(
@@ -808,22 +803,7 @@ def filter_var(
             )
 
     if isinstance(var, str):
-        if var in data.var.columns:
-            if func is None:
-                if data.var[var].dtypes.name == "bool":
-
-                    def func(x):
-                        return x
-
-                else:
-                    raise ValueError(f"Function has to be provided since {var} is not boolean")
-            var_subset = func(data.var[var].values)
-        elif var in data.obs_names:
-            var_subset = func(data.X[:, np.where(data.obs_names == var)[0]].reshape(-1))
-        else:
-            raise ValueError(
-                f"Column name from .var or one of the obs_names was expected but got {var}."
-            )
+        pass
     else:
         if func is None:
             var_subset = var if np.array(var).dtype == bool else data.var_names.isin(var)
