@@ -700,49 +700,23 @@ def initialise_default_files(data: Union[AnnData, MuData], path: Union[str, Path
     - attempt to parse add peak annotation and store it as a DataFrame
     - attempt to locate fragments file (atac_fragments.tsv.gz)
     """
-
-    if isinstance(data, AnnData):
-        adata = data
-    elif isinstance(data, MuData) and "atac" in data.mod:
-        adata = data.mod["atac"]
-    else:
-        raise TypeError("Expected AnnData or MuData object with 'atac' modality")
-
-    # 2) Add peak annotation
-
-    default_annotation = os.path.join(os.path.dirname(path), "atac_peak_annotation.tsv")
-    if os.path.exists(default_annotation):
+    path = Path(path)
+    
+    # Look for peak annotation file
+    peak_annotation_file = path / "atac_peak_annotation.tsv"
+    if peak_annotation_file.exists():
         try:
-            add_peak_annotation(adata, default_annotation)
-            print(
-                f"Added peak annotation from {default_annotation} to .uns['atac']['peak_annotation']"
-            )
-
-            if isinstance(data, MuData):
-                try:
-                    add_peak_annotation_gene_names(data)
-                    print("Added gene names to peak annotation in .uns['atac']['peak_annotation']")
-                except Exception:
-                    pass
-        except AttributeError:
-            warn(
-                f"Peak annotation from {default_annotation} could not be added. Please check the annotation file is formatted correctly."
-            )
-
-    # 3) Locate fragments file
-
-    default_fragments = os.path.join(os.path.dirname(path), "atac_fragments.tsv.gz")
-    if os.path.exists(default_fragments):
-        print(f"Located fragments file: {default_fragments}")
+            add_peak_annotation(data, str(peak_annotation_file))
+        except Exception as e:
+            warn(f"Could not add peak annotation: {str(e)}")
+    
+    # Look for fragments file
+    fragments_file = path / "atac_fragments.tsv.gz"
+    if fragments_file.exists():
         try:
-            locate_fragments(adata, default_fragments)
-        except ImportError:
-            warn(
-                "Pysam is not installed. To work with the fragments file please install pysam (pip install pysam)."
-            )
-            if "files" not in adata.uns:
-                adata.uns["files"] = dict()
-            adata.uns["files"]["fragments"] = default_fragments
+            locate_fragments(data, str(fragments_file))
+        except Exception as e:
+            warn(f"Could not locate fragments file: {str(e)}")
 
 
 def count_fragments_features(
