@@ -155,12 +155,6 @@ def add_peak_annotation(
     null_distance = pa_long.distance == ""
     pa_long.loc[null_distance, "distance"] = 0
     pa_long.distance = pa_long.distance.astype(float).astype(int)
-    # DEPRECATED: Int64 is not recognized when saving HDF5 files with scanpy.write
-    # pa_long.distance = pa_long.distance.astype(int).astype("Int64")
-    # pa_long.distance[null_distance] = np.nan
-
-    if "atac" not in adata.uns:
-        adata.uns["atac"] = dict()
     adata.uns["atac"]["peak_annotation"] = pa_long
 
     if return_annotation:
