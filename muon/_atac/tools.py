@@ -495,8 +495,7 @@ def scan_sequences(
         )
 
         if motif_meta is None:
-            # For the default scanner, use the default metadata
-            motif_meta = _parse_motif_ids()
+            pass
 
     else:
         assert (
@@ -510,11 +509,8 @@ def scan_sequences(
             for r in rs:
                 matches.append((seq, motifs[i], r.pos, r.score))
 
-    matches = pd.DataFrame(matches)
-    matches.columns = ["sequence", "motif_id", "position", "score"]
-
     if motif_meta is not None:
-        matches = matches.set_index("motif_id").join(motif_meta, how="left").reset_index()
+        pass
 
     return matches
 
