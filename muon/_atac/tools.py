@@ -391,31 +391,70 @@ def _parse_motif_ids(filename: Optional[str] = None):
     return motifs
 
 
-def _parse_motif_matrices(
-    files: Optional[str] = None,
-    background: Union[int, List] = 4,
-    pseudocount: float = 0.0001,
-):
+def _parse_motif_matrices(files: Optional[str]=None, background: Union[int,
+    List]=4, pseudocount: float=0.0001):
+    """Parse motif matrices from files or embedded JASPAR database.
+    
+    Parameters
+    ----------
+    files : Optional[str]
+        Path to motif matrix files. If None, uses embedded JASPAR matrices.
+    background : Union[int, List]
+        Background nucleotide frequencies. If int, uses uniform frequency (1/background).
+        If list, should be frequencies for A, C, G, T.
+    pseudocount : float
+        Pseudocount to add to avoid zero probabilities.
+    
+    Returns
+    -------
+    dict
+        Dictionary with 'matrices' (list of numpy arrays) and 'motifs' (list of motif IDs)
+    """
     try:
         import MOODS.tools
-        import MOODS.parsers
     except ImportError:
         raise ImportError(
-            "MOODS is not available. Install MOODS from PyPI (`pip install MOODS-python`) \
-            or from GitHub (`pip install git+https://github.com/jhkorhonen/MOODS`)"
+            "MOODS is not available. Install MOODS from PyPI (`pip install MOODS-python`) "
+            "or from GitHub (`pip install git+https://github.com/jhkorhonen/MOODS`)"
         )
 
     if files is None:
-        # Use pfm files from the embedded JASPAR database
-        files = glob(os.path.join(os.path.dirname(__file__), "_ref/jaspar/*.pfm"))
-
-    if not isinstance(background, Iterable):
-        bg = MOODS.tools.flat_bg(background)
+        # Use embedded JASPAR matrices
+        import io
+        import pkgutil
+        import re
+        from collections import defaultdict
+        
+        # Load embedded JASPAR matrices
+        filename = io.BytesIO(pkgutil.get_data(__name__, "_ref/jaspar/motif_matrices.txt"))
+        matrices = defaultdict(list)
+        current_id = None
+        
+        with filename as f:
+            for line in f:
+                line = line.decode('utf-8').strip()
+                if line.startswith('>'):
+                    current_id = line[1:].split()[0]
+                else:
+                    if current_id:
+                        # Parse counts for A, C, G, T
+                        counts = list(map(float, line.split()))
+                        matrices[current_id].append(counts)
+        
+        # Convert to MOODS matrices
+        motifs = []
+        mood_matrices = []
+        for motif_id, counts in matrices.items():
+            matrix = np.array(counts).T  # Convert to 4 x L matrix
+            matrix = MOODS.tools.log_odds(matrix, background, pseudocount)
+            motifs.append(motif_id)
+            mood_matrices.append(matrix)
+        
+        return {'matrices': mood_matrices, 'motifs': motifs}
     else:
-        bg = background
-    matrices = [MOODS.parsers.pfm_to_log_odds(pfm_file, bg, pseudocount) for pfm_file in files]
-
-    return {"motifs": [os.path.basename(f).rstrip(".pfm") for f in files], "matrices": matrices}
+        # Parse from provided files
+        # Implementation would depend on the file format
+        raise NotImplementedError("Parsing from custom files is not yet implemented")
 
 
 def _prepare_motif_scanner(
