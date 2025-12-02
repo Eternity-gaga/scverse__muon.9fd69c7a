@@ -40,13 +40,6 @@ def read_snap(filename: PathLike, matrix: str, bin_size: Optional[int] = None):
             Bin size, only relevant and necessary when cells x bins matrix (AM) is read.
     """
 
-    try:
-        from snaptools import snap
-    except ImportError:
-        raise ImportError(
-            "SnapTools library is not available. Install SnapTools from PyPI (`pip install snaptools`) or from GitHub (`pip install git+https://github.com/r3fang/SnapTools`)"
-        )
-
     from scipy.sparse import csr_matrix
     import h5py
 
