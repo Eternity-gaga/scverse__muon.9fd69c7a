@@ -64,11 +64,6 @@ def _jaccard_euclidean_metric(
     to_data = neighbors_data[neighbors_indptr[y] : neighbors_indptr[y + 1]]
     jac = _sparse_jaccard(from_inds, from_data, to_inds, to_data)
 
-    if jac < 1.0:
-        return (N - jac * N) + (bbox_norm - _euclidean(X[x, :], X[y, :])) / bbox_norm
-    else:
-        return N + 1.0
-
 
 @njit
 def _jaccard_sparse_euclidean_metric(
