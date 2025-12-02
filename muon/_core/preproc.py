@@ -216,12 +216,6 @@ def l2norm(
         if rep is not None and not isinstance(rep, str):
             it = iter(rep)
             rep = next(it)
-            try:
-                next(it)
-            except StopIteration:
-                pass
-            else:
-                raise RuntimeError("If 'rep' is an Iterable, it must have length 1")
         if n_pcs is not None and isinstance(n_pcs, Iterable):
             it = iter(n_pcs)
             n_pcs = next(it)
