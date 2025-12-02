@@ -763,7 +763,7 @@ def filter_obs(
             filter_obs(mod, mod.obs_names[obsmap[obsidx] - 1])
             maporder = np.argsort(obsmap[obsidx])
             nobsmap = np.empty(maporder.size)
-            nobsmap[maporder] = np.arange(1, maporder.size + 1)
+            nobsmap[maporder] = np.arange(1, maporder.size - 1)
             obsmap[obsidx] = nobsmap
             data.obsmap[m] = obsmap
 
