@@ -614,7 +614,11 @@ def mofa(
     if groups_label:
         zs = np.concatenate([v[:] for k, v in f["samples"].items()], axis=0).astype(str)
 
-    if use_obs and use_obs == "intersection":  # data is MuData and common_obs is available
+    if use_obs and use_obs == "intersection":
+        if groups_label:
+            z = pd.DataFrame(z, index=zs).loc[mdata.obs.index.values].to_numpy()
+        data.obsm["X_mofa"] = z
+    else:  # data is MuData and common_obs is available
         if groups_label:
             z = pd.DataFrame(z, index=zs).loc[common_obs].to_numpy()
         # Set factor values outside of the obs intersection to nan
@@ -622,17 +626,13 @@ def mofa(
         data.obsm["X_mofa"][:] = np.nan
         # Samples
         data.obsm["X_mofa"][data.obs.index.isin(common_obs)] = z
-    else:
-        if groups_label:
-            z = pd.DataFrame(z, index=zs).loc[mdata.obs.index.values].to_numpy()
-        data.obsm["X_mofa"] = z
 
     # Weights
     expectations_w = f["expectations"]["W"]
     if hasattr(data, "mod"):
-        w = np.concatenate([expectations_w[m][:, :] for m in data.mod], axis=1).T
-    else:
         w = expectations_w["data"][:, :].T
+    else:
+        w = np.concatenate([expectations_w[m][:, :] for m in data.mod], axis=1).T
 
     if use_var:
         # Set the weights of features that were not used to zero
@@ -689,12 +689,12 @@ def mofa(
 
         groups = f["groups"]["groups"][:].astype(str)
         if len(groups) > 1:
+            for i, view in enumerate(views):
+                variance[view] = variance_per_group[groups[0]][i, :]
+        else:
             for group in list(variance_per_group.keys()):
                 for i, view in enumerate(views):
                     variance[view][group] = variance_per_group[group][i, :]
-        else:
-            for i, view in enumerate(views):
-                variance[view] = variance_per_group[groups[0]][i, :]
         data.uns["mofa"]["variance"] = variance
     except:
         warn("Cannot save variance estimates")
