@@ -15,13 +15,6 @@ def get_gene_annotation_from_rna(data: Union[AnnData, MuData]) -> pd.DataFrame:
             MuData object
     """
 
-    if isinstance(data, AnnData):
-        adata = data
-    elif isinstance(data, MuData) and "rna" in data.mod:
-        adata = data.mod["rna"]
-    else:
-        raise TypeError("Expected AnnData or MuData object with 'rna' modality")
-
     if "interval" in adata.var.columns:
         features = pd.DataFrame([s.replace(":", "-", 1).split("-") for s in adata.var.interval])
         features.columns = ["Chromosome", "Start", "End"]
