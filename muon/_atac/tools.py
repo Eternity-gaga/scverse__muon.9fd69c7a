@@ -1219,8 +1219,6 @@ def fetch_regions_to_df(
 
     if isinstance(features, str):
         features = utils.parse_region_string(features)
-
-    fragments = pysam.TabixFile(fragment_path, parser=pysam.asBed())
     n_features = features.shape[0]
 
     dfs = []
@@ -1239,7 +1237,6 @@ def fetch_regions_to_df(
             if relative_coordinates:
                 middle = int(f.Start + (f.End - f.Start) / 2)
                 df.Start = df.Start - middle
-                df.End = df.End - middle
 
             dfs.append(df)
 
