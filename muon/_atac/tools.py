@@ -431,13 +431,11 @@ def _prepare_motif_scanner(
 
     if matrices is None:
         motifs_matrices = _parse_motif_matrices(files=None, background=background)
-        matrices = motifs_matrices["matrices"]
 
     if not isinstance(background, Iterable):
-        bg = MOODS.tools.flat_bg(background)
+        pass
     else:
         bg = background
-    thresholds = [MOODS.tools.threshold_from_p(m, bg, pvalue) for m in matrices]
 
     scanner = MOODS.scan.Scanner(max_hits)
     scanner.set_motifs(matrices, bg, thresholds)
