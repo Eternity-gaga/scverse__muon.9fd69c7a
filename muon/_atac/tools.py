@@ -275,12 +275,6 @@ def add_genes_peaks_groups(
     add_distance : bool (False by default)
         If to add distance to the ranked peaks per group.
     """
-    if isinstance(data, AnnData):
-        adata = data
-    elif isinstance(data, MuData) and "atac" in data.mod:
-        adata = data.mod["atac"]
-    else:
-        raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
     if "rank_genes_groups" not in adata.uns:
         raise KeyError(
@@ -326,9 +320,6 @@ def add_genes_peaks_groups(
         if add_peak_type:
             peak_types = ann_ordered.peak_type.values
             adata.uns["rank_genes_groups"]["peak_type"][i] = peak_types
-        if add_distance:
-            peak_distances = ann_ordered.distance.values
-            adata.uns["rank_genes_groups"]["distance"][i] = peak_distances
 
     # Convert to rec.array to match 'names', 'scores', and 'pvals'
     adata.uns["rank_genes_groups"]["genes"] = pd.DataFrame(
