@@ -408,16 +408,10 @@ def histogram(
     savefig_or_show("histogram_", show=show, save=save)
 
 
-def mofa_loadings(
-    mdata: MuData,
-    factors: Union[str, Sequence[int], None] = None,
-    include_lowest: bool = True,
-    n_points: Union[int, None] = None,
-    show: Optional[bool] = None,
-    save: Union[str, bool, None] = None,
-):
-    """\
-    Rank genes according to contributions to MOFA factors.
+def mofa_loadings(mdata: MuData, factors: Union[str, Sequence[int], None]=
+    None, include_lowest: bool=True, n_points: Union[int, None]=None, show:
+    Optional[bool]=None, save: Union[str, bool, None]=None):
+    """    Rank genes according to contributions to MOFA factors.
     Mirrors the interface of scanpy.pl.pca_loadings.
 
     Parameters
@@ -437,33 +431,74 @@ def mofa_loadings(
         A string is appended to the default filename.
         Infer the filetype if ending on {`'.pdf'`, `'.png'`, `'.svg'`}.
     """
-    from scanpy.plotting._anndata import ranking
     from scanpy.plotting._utils import savefig_or_show
-
+    
+    # Check if MOFA results are present
+    if "X_mofa" not in mdata.obsm:
+        raise ValueError("No MOFA coordinates found in .obsm['X_mofa']")
+    if "LFs" not in mdata.varm:
+        raise ValueError("No MOFA loadings found in .varm['LFs']")
+    
+    # Parse factors parameter
     if factors is None:
-        factors = [1, 2, 3]
+        factors = list(range(1, mdata.obsm["X_mofa"].shape[1] + 1))
     elif isinstance(factors, str):
-        factors = [int(x) for x in factors.split(",")]
-    factors = np.array(factors) - 1
-
-    if np.any(factors < 0):
-        raise ValueError("Component indices must be greater than zero.")
-
+        factors = [int(x.strip()) for x in factors.split(",")]
+    elif isinstance(factors, (list, tuple, np.ndarray)):
+        factors = [int(x) for x in factors]
+    else:
+        raise TypeError("factors must be either a string, list of ints, or None")
+    
+    # Convert to 0-based indexing
+    factors_idx = [f - 1 for f in factors]
+    
+    # Get loadings matrix
+    loadings = mdata.varm["LFs"]
+    
+    # Determine number of points to show
     if n_points is None:
-        n_points = min(30, mdata.n_vars)
-    elif mdata.n_vars < n_points:
-        raise ValueError(
-            f"Tried to plot {n_points} variables, but passed mudata only has {mdata.n_vars}."
-        )
-
-    for m in mdata.mod:
-        ranking(
-            mdata[:, mdata.varmap[m] != 0],
-            "varm",
-            "LFs",
-            n_points=n_points,
-            indices=factors,
-            include_lowest=include_lowest,
-        )
-
-        savefig_or_show("mofa_loadings_", show=show, save=save)
+        n_points = 10
+    
+    # Create figure
+    n_factors = len(factors)
+    fig, axs = plt.subplots(1, n_factors, figsize=(4 * n_factors, 4))
+    if n_factors == 1:
+        axs = [axs]
+    
+    for i, (factor, ax) in enumerate(zip(factors, axs)):
+        # Get loadings for this factor
+        factor_loadings = loadings[:, factors_idx[i]]
+        
+        # Sort variables by absolute loading value
+        sorted_idx = np.argsort(np.abs(factor_loadings))[::-1]
+        top_idx = sorted_idx[:n_points]
+        
+        if include_lowest:
+            # Also include the lowest loadings
+            bottom_idx = sorted_idx[-n_points:]
+            plot_idx = np.unique(np.concatenate([top_idx, bottom_idx]))
+        else:
+            plot_idx = top_idx
+        
+        # Get variable names and their loadings
+        var_names = mdata.var_names[plot_idx]
+        plot_loadings = factor_loadings[plot_idx]
+        
+        # Sort for plotting
+        sort_order = np.argsort(plot_loadings)
+        var_names = var_names[sort_order]
+        plot_loadings = plot_loadings[sort_order]
+        
+        # Create bar plot
+        y_pos = np.arange(len(plot_loadings))
+        ax.barh(y_pos, plot_loadings, align='center')
+        ax.set_yticks(y_pos)
+        ax.set_yticklabels(var_names)
+        ax.set_title(f"Factor {factor}")
+        ax.set_xlabel("Loading")
+    
+    plt.tight_layout()
+    savefig_or_show("mofa_loadings", show=show, save=save)
+    
+    if show is False:
+        return axs
