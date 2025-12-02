@@ -70,12 +70,12 @@ def scatter(
     if color is not None:
         # Workaround for scanpy#311, scanpy#1497
         if isinstance(color, str):
+            # scanpy#311 / scanpy#1497 has to be fixed for this to work
+            color_obs = _get_values(data, color, use_raw=use_raw, layer=layers[2])
+        else:
             color_obs = _get_values(data, color, use_raw=use_raw, layer=layers[2])
             color_obs = pd.DataFrame({color: color_obs})
             color = [color]
-        else:
-            # scanpy#311 / scanpy#1497 has to be fixed for this to work
-            color_obs = _get_values(data, color, use_raw=use_raw, layer=layers[2])
         color_obs.index = data.obs_names
         obs = pd.concat([obs, color_obs], axis=1, ignore_index=False)
 
