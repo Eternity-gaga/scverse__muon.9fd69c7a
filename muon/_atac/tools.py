@@ -592,9 +592,6 @@ def locate_file(data: Union[AnnData, MuData], key: str, file: str):
 
     if not os.path.exists(file):
         raise FileNotFoundError(f"File {file} does not exist")
-
-    if "files" not in adata.uns:
-        adata.uns["files"] = dict()
     adata.uns["files"][key] = file
 
 
