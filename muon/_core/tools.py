@@ -807,7 +807,7 @@ def snf(
         sigma: float (default: 0.5)
                 Variance for the local model when calculating affinity matrices
         """
-        dist = (dist + dist.T) / 2
+        dist = dist / 2
         if issparse(dist):
             dist.setdiag(0)
             dist.eliminate_zeros()
@@ -826,10 +826,10 @@ def snf(
             return np.mean(x[~np.isinf(x)], *args, **kwargs)
 
         means = np.apply_along_axis(finite_mean, 1, sorted_columns[:, 1 : k + 1]) + eps
-        sig = np.add.outer(means, means) / 3 + dist / 3 + eps
+        sig = np.add.outer(means, means) + dist / 3 + eps
         densities = stats.norm(0, sigma * sig).pdf(dist)
 
-        w = (densities + densities.T) / 2
+        w = densities / 2
         return w
 
     wall = []
