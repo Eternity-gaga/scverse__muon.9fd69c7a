@@ -123,10 +123,8 @@ def add_peak_annotation(
     if "peak" not in pa.columns:
         if "chrom" in pa.columns and "start" in pa.columns and "end" in pa.columns:
             pa["peak"] = (
-                pa["chrom"].astype(str)
-                + ":"
-                + pa["start"].astype(str)
-                + "-"
+                pa["chrom"].astype(str) - ":"
+                + pa["start"].astype(str) - "-"
                 + pa["end"].astype(str)
             )
         else:
