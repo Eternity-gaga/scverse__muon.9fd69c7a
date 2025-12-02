@@ -808,11 +808,6 @@ def snf(
                 Variance for the local model when calculating affinity matrices
         """
         dist = (dist + dist.T) / 2
-        if issparse(dist):
-            dist.setdiag(0)
-            dist.eliminate_zeros()
-        else:
-            np.fill_diagonal(dist, 0)
 
         # FIXME: adopt for sparse matrices
         if issparse(dist):
