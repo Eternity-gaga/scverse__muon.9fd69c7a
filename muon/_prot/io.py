@@ -4,7 +4,9 @@ import scanpy as sc
 from anndata import AnnData
 
 
-def read_10x_h5(filename: PathLike, prot_only: bool = True, *args, **kwargs) -> AnnData:
+def read_10x_h5(filename: PathLike, prot_only: bool=True, *args, **kwargs
+    ) ->AnnData:
+    """TODO: Implement this function"""
     adata = sc.read_10x_h5(filename, gex_only=False, *args, **kwargs)
     if prot_only:
         adata = adata[
