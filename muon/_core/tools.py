@@ -1316,10 +1316,6 @@ def umap(
     use_rep = {k: (v if v != -1 else None) for k, v in nparams["use_rep"].items()}
     n_pcs = {k: (v if v != -1 else None) for k, v in nparams["n_pcs"].items()}
     observations = mdata.obs.index
-    for mod, rep in use_rep.items():
-        rep = _choose_representation(adata=mdata.mod[mod], use_rep=rep, n_pcs=n_pcs[mod])
-        nfeatures += rep.shape[1]
-        reps[mod] = rep
     rep = np.empty((len(observations), nfeatures), np.float32)
     nfeatures = 0
     for mod, crep in reps.items():
