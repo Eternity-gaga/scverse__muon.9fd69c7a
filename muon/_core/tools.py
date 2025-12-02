@@ -926,133 +926,151 @@ def snf(
 #
 
 
-def _cluster(
-    data: Union[MuData, AnnData],
-    resolution: Optional[Union[float, Sequence[float], Mapping[str, float]]] = None,
-    mod_weights: Optional[Union[Sequence[float], Mapping[str, float]]] = None,
-    random_state: int = 0,
-    key_added: str = "louvain",
-    neighbors_key: str = None,
-    directed: bool = True,
-    partition_type: Optional[
-        Union[Type[LeidenMutableVertexPartition], Type[LouvainMutableVertexPartition]]
-    ] = None,
-    partition_kwargs: Mapping[str, Any] = MappingProxyType({}),
-    algorithm: str = "leiden",  # Literal["leiden", "louvain"]
-    **kwargs,
-):
+def _cluster(data: Union[MuData, AnnData], resolution: Optional[Union[float,
+    Sequence[float], Mapping[str, float]]]=None, mod_weights: Optional[
+    Union[Sequence[float], Mapping[str, float]]]=None, random_state: int=0,
+    key_added: str='louvain', neighbors_key: str=None, directed: bool=True,
+    partition_type: Optional[Union[Type[LeidenMutableVertexPartition], Type
+    [LouvainMutableVertexPartition]]]=None, partition_kwargs: Mapping[str,
+    Any]=MappingProxyType({}), algorithm: str='leiden', **kwargs):
     """
     Cluster cells using the Leiden or Louvain algorithm.
 
     See :func:`scanpy.tl.leiden` and :func:`scanpy.tl.louvain` for details.
     """
-
-    from scanpy.tools._utils import _choose_graph
-    from scanpy._utils import get_igraph_from_adjacency
-
-    if algorithm == "louvain":
-        import louvain
-
-        alg = louvain
-    elif algorithm == "leiden":
-        import leidenalg
-
-        alg = leidenalg
-    else:
-        raise ValueError(f"Algorithms should be either 'louvain' or 'leiden', not '{algorithm}'")
+    import scanpy as sc
+    from scipy.sparse import csr_matrix
+    import numpy as np
+    from typing import Dict, List
 
     if isinstance(data, AnnData):
-        sc_tl_cluster = sc.tl.leiden if algorithm == "leiden" else sc.tl.louvain
-        return sc_tl_cluster(
-            data,
-            resolution=resolution,
+        # For AnnData, just use the standard scanpy function
+        if algorithm == 'leiden':
+            return sc.tl.leiden(
+                data,
+                resolution=resolution,
+                random_state=random_state,
+                key_added=key_added,
+                neighbors_key=neighbors_key,
+                directed=directed,
+                partition_type=partition_type,
+                partition_kwargs=partition_kwargs,
+                **kwargs
+            )
+        else:
+            return sc.tl.louvain(
+                data,
+                resolution=resolution,
+                random_state=random_state,
+                key_added=key_added,
+                neighbors_key=neighbors_key,
+                directed=directed,
+                partition_type=partition_type,
+                partition_kwargs=partition_kwargs,
+                **kwargs
+            )
+
+    # For MuData, we need to handle multiple modalities
+    try:
+        if algorithm == 'leiden':
+            import leidenalg
+        else:
+            import louvain
+    except ImportError:
+        raise ImportError(f"Please install the {algorithm} package: pip install {algorithm}")
+
+    # Get connectivities from each modality
+    connectivities: List[csr_matrix] = []
+    resolutions: List[float] = []
+    weights: List[float] = []
+
+    mods = list(data.mod.keys())
+    n_mods = len(mods)
+
+    # Process resolution parameter
+    if resolution is None:
+        resolutions = [1.0] * n_mods
+    elif isinstance(resolution, (int, float)):
+        resolutions = [float(resolution)] * n_mods
+    elif isinstance(resolution, (list, tuple)):
+        if len(resolution) != n_mods:
+            raise ValueError(f"Length of resolution list ({len(resolution)}) must match number of modalities ({n_mods})")
+        resolutions = [float(r) for r in resolution]
+    elif isinstance(resolution, dict):
+        resolutions = [float(resolution.get(mod, 1.0)) for mod in mods]
+    else:
+        raise TypeError("resolution must be float, list/tuple, or dict")
+
+    # Process mod_weights parameter
+    if mod_weights is None:
+        weights = [1.0] * n_mods
+    elif isinstance(mod_weights, (int, float)):
+        weights = [float(mod_weights)] * n_mods
+    elif isinstance(mod_weights, (list, tuple)):
+        if len(mod_weights) != n_mods:
+            raise ValueError(f"Length of mod_weights list ({len(mod_weights)}) must match number of modalities ({n_mods})")
+        weights = [float(w) for w in mod_weights]
+    elif isinstance(mod_weights, dict):
+        weights = [float(mod_weights.get(mod, 1.0)) for mod in mods]
+    else:
+        raise TypeError("mod_weights must be float, list/tuple, or dict")
+
+    # Get connectivities for each modality
+    for i, mod in enumerate(mods):
+        adata = data.mod[mod]
+        if neighbors_key is None:
+            conn_key = 'connectivities'
+        else:
+            if neighbors_key not in adata.uns:
+                raise ValueError(f'Did not find .uns["{neighbors_key}"] for modality "{mod}". Run `sc.pp.neighbors` first.')
+            conn_key = adata.uns[neighbors_key]['connectivities_key']
+        
+        if conn_key not in adata.obsp:
+            raise ValueError(f'Did not find .obsp["{conn_key}"] for modality "{mod}". Run `sc.pp.neighbors` first.')
+        
+        connectivities.append(adata.obsp[conn_key])
+
+    # Normalize weights
+    weights = np.array(weights)
+    weights = weights / weights.sum()
+
+    # Combine connectivities with weights
+    combined_conn = csr_matrix(connectivities[0].shape)
+    for i in range(n_mods):
+        combined_conn += connectivities[i].multiply(weights[i] * resolutions[i])
+
+    # Create a temporary AnnData with combined connectivities
+    temp_adata = AnnData(obs=data.obs)
+    temp_adata.obsp['connectivities'] = combined_conn
+
+    # Run clustering on the temporary AnnData
+    if algorithm == 'leiden':
+        sc.tl.leiden(
+            temp_adata,
+            resolution=1.0,  # Already incorporated in combined_conn
             random_state=random_state,
             key_added=key_added,
-            neighbors_key=neighbors_key,
-            **kwargs,
+            neighbors_key=None,  # Using direct connectivities
+            directed=directed,
+            partition_type=partition_type,
+            partition_kwargs=partition_kwargs,
+            **kwargs
         )
-    elif isinstance(data, MuData):
-        mdata = data
     else:
-        raise TypeError("Expected a MuData object")
+        sc.tl.louvain(
+            temp_adata,
+            resolution=1.0,  # Already incorporated in combined_conn
+            random_state=random_state,
+            key_added=key_added,
+            neighbors_key=None,  # Using direct connectivities
+            directed=directed,
+            partition_type=partition_type,
+            partition_kwargs=partition_kwargs,
+            **kwargs
+        )
 
-    partition_kwargs = dict(partition_kwargs)
-
-    gs = {}
-
-    for mod in mdata.mod:
-        adjacency = _choose_graph(mdata.mod[mod], None, neighbors_key)
-        g = get_igraph_from_adjacency(adjacency, directed=directed)
-
-        gs[mod] = g
-
-    if mod_weights:
-        if isinstance(mod_weights, Mapping):
-            layer_weights = [mod_weights.get(mod, 1) for mod in mdata.mod]
-        elif isinstance(mod_weights, Sequence) and not isinstance(mod_weights, str):
-            assert len(mod_weights) == len(
-                mdata.mod
-            ), f"Length of layers_weights ({len(mod_weights)}) does not match the number of modalities ({len(mdata.mod)})"
-            layer_weights = mod_weights
-        else:
-            layer_weights = [mod_weights for _ in mdata.mod]
-    else:
-        layer_weights = None
-
-    if partition_type is None:
-        partition_type = alg.RBConfigurationVertexPartition
-
-    optimiser = alg.Optimiser()
-    if random_state:
-        optimiser.set_rng_seed(random_state)
-
-    # The same as leiden.find_partition_multiplex() (louvain.find_partition_multiplex())
-    # but allows to specify resolution for each modality
-    if resolution:
-        if isinstance(resolution, Mapping):
-            # Specific resolution for each modality
-            parts = [
-                partition_type(gs[mod], resolution_parameter=resolution[mod], **partition_kwargs)
-                for mod in mdata.mod
-            ]
-        elif isinstance(resolution, Sequence) and not isinstance(resolution, str):
-            assert len(resolution) == len(
-                mdata.mod
-            ), f"Length of resolution ({len(resolution)}) does not match the number of modalities ({len(mdata.mod)})"
-            parts = [
-                partition_type(gs[mod], resolution_parameter=resolution[i], **partition_kwargs)
-                for i, mod in enumerate(mdata.mod)
-            ]
-        else:
-            # Single resolution for all modalities
-            parts = [
-                partition_type(gs[mod], resolution_parameter=resolution, **partition_kwargs)
-                for mod in mdata.mod
-            ]
-    else:
-        parts = [partition_type(gs[mod], **partition_kwargs) for mod in mdata.mod]
-
-    improv = optimiser.optimise_partition_multiplex(
-        partitions=parts,
-        layer_weights=layer_weights,
-        **kwargs,
-    )
-
-    # All partitions are the same
-    groups = np.array(parts[0].membership)
-
-    mdata.obs[key_added] = pd.Categorical(
-        values=groups.astype("U"),
-        categories=natsorted(map(str, np.unique(groups))),
-    )
-    mdata.uns[algorithm] = {}
-    mdata.uns[algorithm]["params"] = dict(
-        resolution=resolution,
-        random_state=random_state,
-        partition_improvement=improv,
-    )
-
-    return None
+    # Copy results back to MuData
+    data.obs[key_added] = temp_adata.obs[key_added]
 
 
 def leiden(
