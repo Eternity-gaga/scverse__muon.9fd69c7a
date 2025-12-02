@@ -745,13 +745,9 @@ def initialise_default_files(data: Union[AnnData, MuData], path: Union[str, Path
             adata.uns["files"]["fragments"] = default_fragments
 
 
-def count_fragments_features(
-    data: Union[AnnData, MuData],
-    features: Optional[pd.DataFrame] = None,
-    stranded: bool = False,
-    extend_upstream: int = 2e3,
-    extend_downstream: int = 0,
-) -> AnnData:
+def count_fragments_features(data: Union[AnnData, MuData], features:
+    Optional[pd.DataFrame]=None, stranded: bool=False, extend_upstream: int
+    =2000.0, extend_downstream: int=0) ->AnnData:
     """
     Count fragments overlapping given Features. Returns cells x features matrix.
 
@@ -780,19 +776,6 @@ def count_fragments_features(
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
-    if features is None:
-        # Try to gene gene annotation in the data.mod['rna']
-        if (
-            isinstance(data, MuData)
-            and "rna" in data.mod
-            and "interval" in data.mod["rna"].var.columns
-        ):
-            features = get_gene_annotation_from_rna(data)
-        else:
-            raise ValueError(
-                "Argument `features` is required. It should be a BED-like DataFrame with gene coordinates and names."
-            )
-
     if "files" not in adata.uns or "fragments" not in adata.uns["files"]:
         raise KeyError(
             "There is no fragments file located yet. Run muon.atac.tl.locate_fragments first."
@@ -805,74 +788,61 @@ def count_fragments_features(
             "pysam is not available. It is required to work with the fragments file. Install pysam from PyPI (`pip install pysam`) or from GitHub (`pip install git+https://github.com/pysam-developers/pysam`)"
         )
 
-    n = adata.n_obs
-    n_features = features.shape[0]
+    if features is None:
+        raise ValueError("Features DataFrame must be provided")
 
-    # TODO: refactor and reuse this code
-    # TODO: write tests (see #59, #68)
-
-    f_cols = np.array([col.lower() for col in features.columns.values])
-    for col in ("start", "end"):
-        if col not in f_cols:
-            raise ValueError(f"No column with feature {col}s could be found")
-
-    chrom_col: Optional[str] = None
-    for col in ("chromosome", "chrom", "chr"):
-        if col in f_cols:
+    # Standardize chromosome column name
+    chrom_col = None
+    for col in ['chromosome', 'chrom', 'chr']:
+        if col in features.columns:
             chrom_col = col
             break
     if chrom_col is None:
-        raise ValueError("No column with chromosome for features could be found")
+        raise ValueError("Features must contain a chromosome column (chr/chrom/chromosome)")
 
-    start_col = features.columns.values[np.where(f_cols == "start")[0][0]]
-    end_col = features.columns.values[np.where(f_cols == "end")[0][0]]
-    chr_col = features.columns.values[np.where(f_cols == chrom_col)[0][0]]
+    # Create cell barcode to index mapping
+    cell_barcodes = adata.obs.index
+    cell_indices = {bc: i for i, bc in enumerate(cell_barcodes)}
 
-    strand_col: Optional[str] = None
-    if stranded:
-        if "strand" not in f_cols:
-            raise ValueError("No column with strand for features could be found")
-        strand_col = features.columns.values[np.where(f_cols == chrom_col)[0][0]]
+    # Initialize count matrix
+    counts = lil_matrix((len(cell_barcodes), len(features)), dtype=int)
 
     fragments = pysam.TabixFile(adata.uns["files"]["fragments"], parser=pysam.asBed())
-    try:
-        # List of lists matrix is quick and convenient to fill by row
-        mx = lil_matrix((n_features, n), dtype=int)
 
-        logging.info(
-            f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Counting fragments in {n} cells for {features.shape[0]} features..."
-        )
+    for i, (_, feature) in enumerate(features.iterrows()):
+        chrom = feature[chrom_col]
+        start = feature['start']
+        end = feature['end']
+        
+        # Handle strand-specific extension if needed
+        if stranded and 'strand' in feature:
+            strand = feature['strand']
+            if strand == '+':
+                start = max(0, start - extend_upstream)
+                end = end + extend_downstream
+            elif strand == '-':
+                start = max(0, start - extend_downstream)
+                end = end + extend_upstream
+        else:
+            start = max(0, start - extend_upstream)
+            end = end + extend_downstream
 
-        stranded = "Strand" in features.columns
-        for i in tqdm(range(n_features)):  # iterate over features (e.g. genes)
-            f = features.iloc[i]
-            if stranded and f[strand_col] == "-":
-                f_from = f[start_col] - extend_downstream
-                f_to = f[end_col] + extend_upstream
-            else:
-                f_from = f[start_col] - extend_upstream
-                f_to = f[end_col] + extend_downstream
+        try:
+            for fragment in fragments.fetch(chrom, start, end):
+                if fragment.name in cell_indices:
+                    counts[cell_indices[fragment.name], i] += int(fragment.score)
+        except ValueError:
+            # Skip if chromosome not found in fragments file
+            continue
 
-            for fr in fragments.fetch(f.Chromosome, f_from, f_to):
-                try:
-                    ind = adata.obs.index.get_loc(fr.name)  # cell barcode (e.g. GTCAGTCAGTCAGTCA-1)
-                    mx.rows[i].append(ind)
-                    mx.data[i].append(int(fr.score))  # number of cuts per fragment (e.g. 2)
-                except:
-                    pass
+    fragments.close()
 
-        # Faster to convert to csr first and then transpose
-        mx = mx.tocsr().transpose()
+    # Convert to CSR format for efficient storage
+    counts = counts.tocsr()
 
-        return AnnData(X=mx, obs=adata.obs, var=features)
-
-    except Exception as e:
-        logging.error(e)
-        raise e
-
-    finally:
-        # The connection has to be closed
-        fragments.close()
+    # Create AnnData object with counts
+    feature_names = features.index if features.index.is_unique() else [f"feature_{i}" for i in range(len(features))]
+    return AnnData(X=counts, obs=adata.obs, var=pd.DataFrame(index=feature_names))
 
 
 def tss_enrichment(
