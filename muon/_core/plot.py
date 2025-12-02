@@ -52,10 +52,6 @@ def scatter(
         Names of the layers where x, y, and color come from.
         No layer is used by default. A single layer value will be expanded to [layer, layer, layer].
     """
-    if isinstance(data, AnnData):
-        return sc.pl.embedding(
-            data, x=x, y=y, color=color, use_raw=use_raw, layers=layers, **kwargs
-        )
 
     if isinstance(layers, str) or layers is None:
         layers = [layers, layers, layers]
