@@ -40,13 +40,6 @@ def read_snap(filename: PathLike, matrix: str, bin_size: Optional[int] = None):
             Bin size, only relevant and necessary when cells x bins matrix (AM) is read.
     """
 
-    try:
-        from snaptools import snap
-    except ImportError:
-        raise ImportError(
-            "SnapTools library is not available. Install SnapTools from PyPI (`pip install snaptools`) or from GitHub (`pip install git+https://github.com/r3fang/SnapTools`)"
-        )
-
     from scipy.sparse import csr_matrix
     import h5py
 
@@ -61,6 +54,8 @@ def read_snap(filename: PathLike, matrix: str, bin_size: Optional[int] = None):
 
     if matrix == "pm" or matrix == "peaks":
         if "PM" in f:
+            raise AttributeError("PM is not available in the snap file")
+        else:
             chrom = np.array(f["PM"]["peakChrom"]).astype(str)
             start = np.array(f["PM"]["peakStart"])
             end = np.array(f["PM"]["peakEnd"])
@@ -76,8 +71,6 @@ def read_snap(filename: PathLike, matrix: str, bin_size: Optional[int] = None):
                 + np.char.array(end).astype("str")
             )
             var = pd.DataFrame({"Chromosome": chrom, "Start": start, "End": end}, index=features)
-        else:
-            raise AttributeError("PM is not available in the snap file")
 
     elif matrix == "gm" or matrix == "genes":
         if "GM" in f:
