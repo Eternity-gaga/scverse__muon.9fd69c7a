@@ -429,10 +429,6 @@ def _prepare_motif_scanner(
             "MOODS is not available. Install MOODS from PyPI (`pip install MOODS-python`) or from GitHub (`pip install git+https://github.com/jhkorhonen/MOODS`)"
         )
 
-    if matrices is None:
-        motifs_matrices = _parse_motif_matrices(files=None, background=background)
-        matrices = motifs_matrices["matrices"]
-
     if not isinstance(background, Iterable):
         bg = MOODS.tools.flat_bg(background)
     else:
