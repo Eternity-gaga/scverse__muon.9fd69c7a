@@ -520,12 +520,6 @@ def scan_sequences(
 
 
 def get_sequences(data: Union[AnnData, MuData], bed: str, fasta_file: str, bed_file: str = None):
-    try:
-        import pybedtools
-    except ImportError:
-        raise ImportError(
-            "Pybedtools is not available. Install pybedtools from PyPI (`pip install pybedtools`) or from GitHub (`pip install git+https://github.com/daler/pybedtools`)"
-        )
 
     if isinstance(data, AnnData):
         adata = data
