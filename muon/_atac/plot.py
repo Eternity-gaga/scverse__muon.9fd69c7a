@@ -194,7 +194,8 @@ def lsi(data: Union[AnnData, MuData], **kwargs) -> Union[Axes, List[Axes], None]
     return embedding(data, basis="lsi", **kwargs)
 
 
-def umap(data: Union[AnnData, MuData], **kwargs) -> Union[Axes, List[Axes], None]:
+def umap(data: Union[AnnData, MuData], **kwargs) ->Union[Axes, List[Axes], None
+    ]:
     """
     Scatter plot in UMAP space
 
@@ -235,9 +236,9 @@ def dotplot(
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
     if isinstance(var_names, str):
-        keys = [var_names]
+        pass
     elif isinstance(var_names, Iterable):
-        keys = var_names
+        pass
     else:
         raise TypeError("Expected var_names to be a string or an iterable.")
 
@@ -282,10 +283,6 @@ def tss_enrichment(
             color = [color]
 
         groups = data.obs.groupby(color)
-
-        for name, group in groups:
-            ad = data[group.index]
-            _tss_enrichment_single(ad, ax, label=name)
     else:
         _tss_enrichment_single(data, ax)
 
