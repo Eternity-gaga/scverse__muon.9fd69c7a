@@ -1055,18 +1055,12 @@ def _cluster(
     return None
 
 
-def leiden(
-    data: Union[MuData, AnnData],
-    resolution: Optional[Union[float, Sequence[float], Mapping[str, float]]] = None,
-    mod_weights: Optional[Union[Sequence[float], Mapping[str, float]]] = None,
-    random_state: int = 0,
-    key_added: str = "leiden",
-    neighbors_key: str = None,
-    directed: bool = True,
-    partition_type: Optional[Type[LeidenMutableVertexPartition]] = None,
-    partition_kwargs: Mapping[str, Any] = MappingProxyType({}),
-    **kwargs,
-):
+def leiden(data: Union[MuData, AnnData], resolution: Optional[Union[float,
+    Sequence[float], Mapping[str, float]]]=None, mod_weights: Optional[
+    Union[Sequence[float], Mapping[str, float]]]=None, random_state: int=0,
+    key_added: str='leiden', neighbors_key: str=None, directed: bool=True,
+    partition_type: Optional[Type[LeidenMutableVertexPartition]]=None,
+    partition_kwargs: Mapping[str, Any]=MappingProxyType({}), **kwargs):
     """
     Cluster cells using the Leiden algorithm.
 
@@ -1115,7 +1109,6 @@ def leiden(
     **kwargs
         Arguments to be passed to ``optimizer.optimise_partition_multiplex()``.
     """
-
     return _cluster(
         data=data,
         resolution=resolution,
