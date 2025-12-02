@@ -535,6 +535,9 @@ def get_sequences(data: Union[AnnData, MuData], bed: str, fasta_file: str, bed_f
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
     if "files" not in adata.uns or "genome" not in adata.uns["files"]:
+        # TODO: have a function to check validity of the file
+        fasta_file = adata.uns["files"]["genome"]
+    else:
         if fasta_file is not None:
             locate_genome(adata, fasta_file)
         else:
@@ -542,9 +545,6 @@ def get_sequences(data: Union[AnnData, MuData], bed: str, fasta_file: str, bed_f
                 "Genome file has to be provided with `fasta_file` \
                 or located using `muon.atac.tl.locate_genome`."
             )
-    else:
-        # TODO: have a function to check validity of the file
-        fasta_file = adata.uns["files"]["genome"]
 
     if bed_file is not None:
         assert bed is None
