@@ -702,7 +702,7 @@ def initialise_default_files(data: Union[AnnData, MuData], path: Union[str, Path
     """
 
     if isinstance(data, AnnData):
-        adata = data
+        pass
     elif isinstance(data, MuData) and "atac" in data.mod:
         adata = data.mod["atac"]
     else:
@@ -742,7 +742,6 @@ def initialise_default_files(data: Union[AnnData, MuData], path: Union[str, Path
             )
             if "files" not in adata.uns:
                 adata.uns["files"] = dict()
-            adata.uns["files"]["fragments"] = default_fragments
 
 
 def count_fragments_features(
