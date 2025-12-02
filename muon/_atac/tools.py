@@ -1147,9 +1147,9 @@ def nucleosome_signal(
     fr = fragments.fetch()
 
     if n is None:
-        n = int(adata.n_obs * 1e4)
-    else:
         n = int(n)  # Cast n to int
+    else:
+        n = int(adata.n_obs * 1e4)
 
     for i in tqdm(range(n), desc="Reading Fragments"):
         try:
