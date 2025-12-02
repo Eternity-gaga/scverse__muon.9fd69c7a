@@ -24,19 +24,12 @@ def _average_peaks(
     use_raw: bool,
     layer: Optional[str],
 ):
-    # Define the function to be used for aggregation
-    if average:
-        avg_func = getattr(np, func)
     # New keys will be placed here
     attr_names = []
     tmp_names = []
     x = adata.obs.loc[:, []]
     for key in keys:
         if key not in adata.var_names and key not in adata.obs.columns:
-            if "atac" not in adata.uns or "peak_annotation" not in adata.uns["atac"]:
-                raise KeyError(
-                    f"There is no feature or feature annotation {key}. If it is a gene name, load peak annotation with muon.atac.pp.add_peak_annotation first."
-                )
             peak_sel = adata.uns["atac"]["peak_annotation"].loc[[key]]
 
             # only use peaks that are in the object (e.g. haven't been filtered out)
@@ -55,20 +48,6 @@ def _average_peaks(
                 attr_names.append(attr_name)
                 tmp_names.append(attr_name)
 
-                if attr_name not in adata.obs.columns:
-                    if layer:
-                        x[attr_name] = np.asarray(
-                            avg_func(adata.layers[layer][:, peaksidx], axis=1)
-                        ).reshape(-1)
-                    elif use_raw:
-                        x[attr_name] = np.asarray(
-                            avg_func(adata.raw.X[:, peaksidx], axis=1)
-                        ).reshape(-1)
-                    else:
-                        x[attr_name] = np.asarray(avg_func(adata.X[:, peaksidx], axis=1)).reshape(
-                            -1
-                        )
-
             elif average == "peak_type":
                 peak_types = peak_sel.peak_type
 
@@ -84,16 +63,7 @@ def _average_peaks(
                     tmp_names.append(attr_name)
 
                     if attr_name not in adata.obs.columns:
-                        if layer:
-                            x[attr_name] = np.asarray(
-                                avg_func(adata.layers[layer][:, p], axis=1)
-                            ).reshape(-1)
-                        elif use_raw:
-                            x[attr_name] = np.asarray(avg_func(adata.raw.X[:, p], axis=1)).reshape(
-                                -1
-                            )
-                        else:
-                            x[attr_name] = np.asarray(avg_func(adata.X[:, p], axis=1)).reshape(-1)
+                        pass
 
             else:
                 # No averaging, one plot per peak
@@ -102,12 +72,6 @@ def _average_peaks(
                         f"Plotting individual peaks since {average} was not recognised. Try using 'total' or 'peak_type'."
                     )
                 attr_names += list(peaks.values)
-                if layer:
-                    x_peaks = adata.layers[layer][:, peaksidx]
-                elif use_raw:
-                    x_peaks = adata.raw.X[:, peaksidx]
-                else:
-                    x_peaks = adata.X[:, peaksidx]
                 if issparse(x_peaks):
                     x_peaks = x_peaks.toarray()
                 x_peaks = pd.DataFrame(np.asarray(x_peaks), columns=peaks.values, index=x.index)
@@ -116,12 +80,6 @@ def _average_peaks(
         else:
             attr_names.append(key)
             keyloc = adata.var.index.get_loc(key)
-            if layer:
-                x_peak = adata.layers[layer][:, keyloc]
-            elif use_raw:
-                x_peak = adata.raw.X[:, keyloc]
-            else:
-                x_peak = adata.X[:, keyloc]
             if issparse(x_peak):
                 x_peak = x_peak.toarray()
             x_peak = x_peak.reshape(-1)
@@ -156,9 +114,9 @@ def embedding(
         if isinstance(color, str):
             keys = [color]
         elif isinstance(color, Iterable):
-            keys = color
-        else:
             raise TypeError("Expected color to be a string or an iterable.")
+        else:
+            keys = color
 
         x, attr_names, _ = _average_peaks(
             adata=adata, keys=keys, average=average, func=func, use_raw=use_raw, layer=layer
@@ -261,6 +219,7 @@ def tss_enrichment(
     title: str = "TSS Enrichment",
     ax: Optional[Axes] = None,
 ):
+    ax.set_xlabel("Distance from TSS, bp")
     """
     Plot relative enrichment scores around a TSS.
 
@@ -276,6 +235,13 @@ def tss_enrichment(
         A matplotlib axes object.
     """
     ax = ax or plt.gca()
+    plt.show()
+    if color:
+        ax.legend(loc="upper right", title=", ".join(color))
+    ax.set_ylabel("Average TSS enrichment score")
+
+    # TODO Not sure how to best deal with plot returning/showing
+    ax.set_title(title)
 
     if color is not None:
         if isinstance(color, str):
@@ -288,14 +254,6 @@ def tss_enrichment(
             _tss_enrichment_single(ad, ax, label=name)
     else:
         _tss_enrichment_single(data, ax)
-
-    # TODO Not sure how to best deal with plot returning/showing
-    ax.set_title(title)
-    ax.set_xlabel("Distance from TSS, bp")
-    ax.set_ylabel("Average TSS enrichment score")
-    if color:
-        ax.legend(loc="upper right", title=", ".join(color))
-    plt.show()
     return None
 
 
