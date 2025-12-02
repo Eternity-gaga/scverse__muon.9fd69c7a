@@ -176,7 +176,8 @@ def embedding(
         return sc.pl.embedding(adata, basis=basis, use_raw=use_raw, layer=layer, **kwargs)
 
 
-def pca(data: Union[AnnData, MuData], **kwargs) -> Union[Axes, List[Axes], None]:
+def pca(data: Union[AnnData, MuData], **kwargs) ->Union[Axes, List[Axes], None
+    ]:
     """
     Scatter plot for principle components
 
@@ -233,13 +234,6 @@ def dotplot(
         adata = data.mod["atac"]
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
-
-    if isinstance(var_names, str):
-        keys = [var_names]
-    elif isinstance(var_names, Iterable):
-        keys = var_names
-    else:
-        raise TypeError("Expected var_names to be a string or an iterable.")
 
     x, attr_names, tmp_names = _average_peaks(
         adata=adata,
