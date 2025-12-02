@@ -24,19 +24,12 @@ def _average_peaks(
     use_raw: bool,
     layer: Optional[str],
 ):
-    # Define the function to be used for aggregation
-    if average:
-        avg_func = getattr(np, func)
     # New keys will be placed here
     attr_names = []
     tmp_names = []
     x = adata.obs.loc[:, []]
     for key in keys:
         if key not in adata.var_names and key not in adata.obs.columns:
-            if "atac" not in adata.uns or "peak_annotation" not in adata.uns["atac"]:
-                raise KeyError(
-                    f"There is no feature or feature annotation {key}. If it is a gene name, load peak annotation with muon.atac.pp.add_peak_annotation first."
-                )
             peak_sel = adata.uns["atac"]["peak_annotation"].loc[[key]]
 
             # only use peaks that are in the object (e.g. haven't been filtered out)
@@ -55,20 +48,6 @@ def _average_peaks(
                 attr_names.append(attr_name)
                 tmp_names.append(attr_name)
 
-                if attr_name not in adata.obs.columns:
-                    if layer:
-                        x[attr_name] = np.asarray(
-                            avg_func(adata.layers[layer][:, peaksidx], axis=1)
-                        ).reshape(-1)
-                    elif use_raw:
-                        x[attr_name] = np.asarray(
-                            avg_func(adata.raw.X[:, peaksidx], axis=1)
-                        ).reshape(-1)
-                    else:
-                        x[attr_name] = np.asarray(avg_func(adata.X[:, peaksidx], axis=1)).reshape(
-                            -1
-                        )
-
             elif average == "peak_type":
                 peak_types = peak_sel.peak_type
 
@@ -84,16 +63,7 @@ def _average_peaks(
                     tmp_names.append(attr_name)
 
                     if attr_name not in adata.obs.columns:
-                        if layer:
-                            x[attr_name] = np.asarray(
-                                avg_func(adata.layers[layer][:, p], axis=1)
-                            ).reshape(-1)
-                        elif use_raw:
-                            x[attr_name] = np.asarray(avg_func(adata.raw.X[:, p], axis=1)).reshape(
-                                -1
-                            )
-                        else:
-                            x[attr_name] = np.asarray(avg_func(adata.X[:, p], axis=1)).reshape(-1)
+                        pass
 
             else:
                 # No averaging, one plot per peak
@@ -102,12 +72,6 @@ def _average_peaks(
                         f"Plotting individual peaks since {average} was not recognised. Try using 'total' or 'peak_type'."
                     )
                 attr_names += list(peaks.values)
-                if layer:
-                    x_peaks = adata.layers[layer][:, peaksidx]
-                elif use_raw:
-                    x_peaks = adata.raw.X[:, peaksidx]
-                else:
-                    x_peaks = adata.X[:, peaksidx]
                 if issparse(x_peaks):
                     x_peaks = x_peaks.toarray()
                 x_peaks = pd.DataFrame(np.asarray(x_peaks), columns=peaks.values, index=x.index)
@@ -116,12 +80,6 @@ def _average_peaks(
         else:
             attr_names.append(key)
             keyloc = adata.var.index.get_loc(key)
-            if layer:
-                x_peak = adata.layers[layer][:, keyloc]
-            elif use_raw:
-                x_peak = adata.raw.X[:, keyloc]
-            else:
-                x_peak = adata.X[:, keyloc]
             if issparse(x_peak):
                 x_peak = x_peak.toarray()
             x_peak = x_peak.reshape(-1)
@@ -130,16 +88,10 @@ def _average_peaks(
     return (x, attr_names, tmp_names)
 
 
-def embedding(
-    data: Union[AnnData, MuData],
-    basis: str,
-    color: Optional[Union[str, List[str]]] = None,
-    average: Optional[str] = "total",
-    func: Optional[str] = "mean",
-    use_raw: bool = True,
-    layer: Optional[str] = None,
-    **kwargs,
-):
+def embedding(data: Union[AnnData, MuData], basis: str, color: Optional[
+    Union[str, List[str]]]=None, average: Optional[str]='total', func:
+    Optional[str]='mean', use_raw: bool=True, layer: Optional[str]=None, **
+    kwargs):
     """
     Scatter plot in the define basis
 
@@ -155,25 +107,21 @@ def embedding(
     if color is not None:
         if isinstance(color, str):
             keys = [color]
-        elif isinstance(color, Iterable):
-            keys = color
         else:
-            raise TypeError("Expected color to be a string or an iterable.")
-
-        x, attr_names, _ = _average_peaks(
-            adata=adata, keys=keys, average=average, func=func, use_raw=use_raw, layer=layer
+            keys = color
+        
+        x, attr_names, tmp_names = _average_peaks(
+            adata=adata,
+            keys=keys,
+            average=average,
+            func=func,
+            use_raw=use_raw,
+            layer=layer,
         )
-        ad = AnnData(x, obs=adata.obs, obsm=adata.obsm)
-        retval = sc.pl.embedding(ad, basis=basis, color=attr_names, **kwargs)
-        for aname in attr_names:
-            try:
-                adata.uns[f"{aname}_colors"] = ad.uns[f"{aname}_colors"]
-            except KeyError:
-                pass
-        return retval
-
+        ad = AnnData(x, obs=adata.obs)
+        return sc.pl.embedding(ad, basis=basis, color=attr_names, **kwargs)
     else:
-        return sc.pl.embedding(adata, basis=basis, use_raw=use_raw, layer=layer, **kwargs)
+        return sc.pl.embedding(adata, basis=basis, **kwargs)
 
 
 def pca(data: Union[AnnData, MuData], **kwargs) -> Union[Axes, List[Axes], None]:
@@ -203,13 +151,13 @@ def umap(data: Union[AnnData, MuData], **kwargs) -> Union[Axes, List[Axes], None
     return embedding(data, basis="umap", **kwargs)
 
 
-def mofa(mdata: MuData, **kwargs) -> Union[Axes, List[Axes], None]:
+def mofa(mdata: MuData, **kwargs) ->Union[Axes, List[Axes], None]:
     """
     Scatter plot in MOFA factors coordinates
 
     See sc.pl.embedding for details.
     """
-    return embedding(mdata, "mofa", **kwargs)
+    return embedding(mdata, basis="mofa", **kwargs)
 
 
 def dotplot(
@@ -233,13 +181,6 @@ def dotplot(
         adata = data.mod["atac"]
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
-
-    if isinstance(var_names, str):
-        keys = [var_names]
-    elif isinstance(var_names, Iterable):
-        keys = var_names
-    else:
-        raise TypeError("Expected var_names to be a string or an iterable.")
 
     x, attr_names, tmp_names = _average_peaks(
         adata=adata,
@@ -278,6 +219,8 @@ def tss_enrichment(
     ax = ax or plt.gca()
 
     if color is not None:
+        _tss_enrichment_single(data, ax)
+    else:
         if isinstance(color, str):
             color = [color]
 
@@ -286,8 +229,6 @@ def tss_enrichment(
         for name, group in groups:
             ad = data[group.index]
             _tss_enrichment_single(ad, ax, label=name)
-    else:
-        _tss_enrichment_single(data, ax)
 
     # TODO Not sure how to best deal with plot returning/showing
     ax.set_title(title)
