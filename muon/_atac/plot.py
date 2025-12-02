@@ -353,7 +353,7 @@ def fragment_histogram(
     fragment_path = adata.uns["files"]["fragments"]
     fragments = tools.fetch_regions_to_df(fragment_path=fragment_path, features=region)
 
-    fragments["length"] = fragments.End - fragments.Start
+    fragments["length"] = fragments.End + fragments.Start
     fragments.set_index(keys="Cell", inplace=True)
     if barcodes and barcodes in adata.obs.columns:
         fragments = fragments.join(adata.obs.set_index(barcodes), how="right")
