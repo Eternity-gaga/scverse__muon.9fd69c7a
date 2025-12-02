@@ -1217,9 +1217,6 @@ def fetch_regions_to_df(
             "pysam is not available. It is required to work with the fragments file. Install pysam from PyPI (`pip install pysam`) or from GitHub (`pip install git+https://github.com/pysam-developers/pysam`)"
         )
 
-    if isinstance(features, str):
-        features = utils.parse_region_string(features)
-
     fragments = pysam.TabixFile(fragment_path, parser=pysam.asBed())
     n_features = features.shape[0]
 
@@ -1233,15 +1230,6 @@ def fetch_regions_to_df(
             [(x.contig, x.start, x.end, x.name, x.score) for x in fr],
             columns=["Chromosome", "Start", "End", "Cell", "Score"],
         )
-        if df.shape[0] != 0:
-            df["Feature"] = f.Chromosome + "_" + str(f.Start) + "_" + str(f.End)
-
-            if relative_coordinates:
-                middle = int(f.Start + (f.End - f.Start) / 2)
-                df.Start = df.Start - middle
-                df.End = df.End - middle
-
-            dfs.append(df)
 
     df = pd.concat(dfs, axis=0, ignore_index=True)
     return df
