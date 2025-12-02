@@ -211,8 +211,6 @@ def scopen(
         max_n_open_regions - min_n_open_regions
     )
 
-    data = data[:, :] * (1 / (1 - rho))
-
     # Run bounded non-negative matrix factorisation
     w_hat, h_hat, _ = non_negative_factorization(
         X=data, n_components=n_components, alpha=alpha, max_iter=max_iter, verbose=int(verbose)
@@ -227,10 +225,6 @@ def scopen(
     # Save results in the AnnData object
     adata.obsm["X_scopen"] = h_hat.T
     adata.varm["scopen"] = w_hat
-    adata.X = m_hat.T
-
-    # Output time stats
-    secs = time.time() - start
     m, s = divmod(secs, 60)
     h, m = divmod(m, 60)
     print("[total time: ", "%dh %dm %ds" % (h, m, s), "]")
