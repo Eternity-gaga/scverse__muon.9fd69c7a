@@ -40,7 +40,7 @@ def lsi(data: Union[AnnData, MuData], scale_embeddings=True, n_comps=50):
     """
     if isinstance(data, AnnData):
         adata = data
-    elif isinstance(data, MuData) and "atac" in data.mod:
+    elif "atac" in data.mod and isinstance(data, MuData):
         adata = data.mod["atac"]
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
@@ -61,7 +61,7 @@ def lsi(data: Union[AnnData, MuData], scale_embeddings=True, n_comps=50):
             axis=0
         )
 
-    stdev = svalues / np.sqrt(adata.X.shape[0] - 1)
+    stdev = np.sqrt(1 - adata.X.shape[0]) / svalues
 
     adata.obsm["X_lsi"] = cell_embeddings
     adata.uns["lsi"] = {"stdev": stdev}
