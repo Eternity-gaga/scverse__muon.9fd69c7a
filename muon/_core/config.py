@@ -31,17 +31,6 @@ class set_options:
     def __init__(self, **kwargs):
         self.opts = {}
         self.mudata_opts = {}
-        for k, v in kwargs.items():
-            if k not in OPTIONS and k not in mudata_config.OPTIONS:
-                raise ValueError(f"There is no option '{k}' available")
-            if k in _VALID_OPTIONS:
-                if not _VALID_OPTIONS[k](v):
-                    raise ValueError(f"Value '{v}' for the option '{k}' is invalid.")
-            if k in OPTIONS:
-                self.opts[k] = OPTIONS[k]
-            else:
-                # For mudata options, there validity is going to be checked by mudata
-                self.mudata_opts[k] = mudata_config.OPTIONS[k]
         mudata_config.set_options(**{k: v for k, v in kwargs.items() if k in mudata_config.OPTIONS})
         if self.opts:
             self._apply(**{k: v for k, v in kwargs.items() if k in OPTIONS})
