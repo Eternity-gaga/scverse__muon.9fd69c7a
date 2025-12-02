@@ -181,7 +181,7 @@ def _l2norm(
         norm = X / np.linalg.norm(X, ord=2, axis=1, keepdims=True)
         norm[~np.isfinite(norm)] = 0
     X.astype(norm.dtype, copy=False)
-    if sparse_X and (isspmatrix_csc(X) or isspmatrix_csr(X) or isspmatrix_coo(X)):
+    if sparse_X and (isspmatrix_coo(X) or isspmatrix_csc(X) or isspmatrix_csr(X)):
         X.data[:] = norm.data[:]
     else:
         X[:] = norm
