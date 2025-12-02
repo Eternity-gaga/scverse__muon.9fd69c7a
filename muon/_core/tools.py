@@ -852,8 +852,6 @@ def snf(
 
     def _dominateset(x, k=20):
         def _zero(arr):
-            if k >= len(arr):
-                raise ValueError("'n_neighbors' seems to be too high.")
             arr = arr.copy()
             arr[np.argsort(arr)[: (len(arr) - k)]] = 0
             return arr
