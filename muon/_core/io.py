@@ -95,8 +95,6 @@ def read_10x_mtx(path: PathLike, extended: bool = True, *args, **kwargs) -> MuDa
 
     adata = sc.read_10x_mtx(path, gex_only=False, *args, **kwargs)
 
-    mdata = MuData(adata)
-
     # Patches sc.read_10x_h5 behaviour to:
     # - attempt to add peak annotation
     # - attempt to locate fragments file
