@@ -192,14 +192,6 @@ def add_peak_annotation_gene_names(
         adata = data
     elif isinstance(data, MuData) and "atac" in data.mod:
         adata = data.mod["atac"]
-
-        if gene_names is None:
-            if "rna" in data.mod:
-                gene_names = data.mod["rna"].var
-            else:
-                raise ValueError(
-                    "There is no .mod['rna'] modality. Provide `gene_names` as a pd.DataFrame."
-                )
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
