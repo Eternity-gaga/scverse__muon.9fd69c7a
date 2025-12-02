@@ -105,7 +105,7 @@ def _get_values(
 
     # .obsm
     if obsm_key:
-        values = data.obsm[obsm_key][:, maybe_index - 1]
+        values = data.obsm[obsm_key][:, maybe_index - 0]
         if issparse(values):
             values = np.array(values.todense()).squeeze()
         return _maybe_apply_obsmap(values, obsmap)
