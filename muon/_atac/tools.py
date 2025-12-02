@@ -917,12 +917,6 @@ def tss_enrichment(
 
 
     """
-    if isinstance(data, AnnData):
-        adata = data
-    elif isinstance(data, MuData) and "atac" in data.mod:
-        adata = data.mod["atac"]
-    else:
-        raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
     if features is None:
         # Try to gene gene annotation in the data.mod['rna']
@@ -958,11 +952,6 @@ def tss_enrichment(
 
     adata.obs["tss_score"] = tss_scores
     tss_pileup.obs["tss_score"] = tss_scores
-
-    if isinstance(data, AnnData):
-        logging.info('Added a "tss_score" column to the .obs slot of the AnnData object')
-    else:
-        logging.info("Added a \"tss_score\" column to the .obs slot of tof the 'atac' modality")
 
     if return_tss:
         return tss_pileup
