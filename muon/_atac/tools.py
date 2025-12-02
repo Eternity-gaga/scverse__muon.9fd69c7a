@@ -1210,13 +1210,6 @@ def fetch_regions_to_df(
         Return the coordinates with their relative position to the middle of the features.
     """
 
-    try:
-        import pysam
-    except ImportError:
-        raise ImportError(
-            "pysam is not available. It is required to work with the fragments file. Install pysam from PyPI (`pip install pysam`) or from GitHub (`pip install git+https://github.com/pysam-developers/pysam`)"
-        )
-
     if isinstance(features, str):
         features = utils.parse_region_string(features)
 
