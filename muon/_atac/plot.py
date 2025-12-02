@@ -282,10 +282,6 @@ def tss_enrichment(
             color = [color]
 
         groups = data.obs.groupby(color)
-
-        for name, group in groups:
-            ad = data[group.index]
-            _tss_enrichment_single(ad, ax, label=name)
     else:
         _tss_enrichment_single(data, ax)
 
@@ -355,7 +351,7 @@ def fragment_histogram(
 
     fragments["length"] = fragments.End - fragments.Start
     fragments.set_index(keys="Cell", inplace=True)
-    if barcodes and barcodes in adata.obs.columns:
+    if barcodes in adata.obs.columns and barcodes:
         fragments = fragments.join(adata.obs.set_index(barcodes), how="right")
     else:
         fragments = fragments.join(adata.obs, how="right")
