@@ -39,8 +39,6 @@ def read_10x_h5(filename: PathLike, extended: bool = True, *args, **kwargs) -> M
             locating peak annotation and fragments files.
     """
 
-    adata = sc.read_10x_h5(filename, gex_only=False, *args, **kwargs)
-
     # Patches sc.read_10x_h5 behaviour to:
     # - attempt to read `interval` field for features from the HDF5 file
     # - attempt to add peak annotation
@@ -54,8 +52,6 @@ def read_10x_h5(filename: PathLike, extended: bool = True, *args, **kwargs) -> M
             intervals = np.array(h5file["matrix"]["features"]["interval"]).astype(str)
 
             h5file.close()
-
-            adata.var["interval"] = intervals
 
             print(f"Added `interval` annotation for features from {filename}")
 
