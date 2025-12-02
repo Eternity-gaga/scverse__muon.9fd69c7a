@@ -313,14 +313,10 @@ def _tss_enrichment_single(data: AnnData, ax: Axes, sd: bool = False, *args, **k
         )
 
 
-def fragment_histogram(
-    data: Union[AnnData, MuData],
-    region: str = "chr1-1-2000000",
-    groupby: Optional[Union[str]] = None,
-    barcodes: Optional[str] = None,
-    show: Optional[bool] = None,
-    save: Union[str, bool, None] = None,
-):
+def fragment_histogram(data: Union[AnnData, MuData], region: str=
+    'chr1-1-2000000', groupby: Optional[Union[str]]=None, barcodes:
+    Optional[str]=None, show: Optional[bool]=None, save: Union[str, bool,
+    None]=None):
     """
     Plot Histogram of Fragment lengths within specified region.
     Parameters
@@ -341,50 +337,70 @@ def fragment_histogram(
         A string is appended to the default filename.
         Infer the filetype if ending on {`'.pdf'`, `'.png'`, `'.svg'`}.
     """
-    from scanpy.plotting._utils import savefig_or_show
-
     if isinstance(data, AnnData):
         adata = data
     elif isinstance(data, MuData):
-        adata = data.mod["atac"]
+        adata = data.mod['atac']
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
-    fragment_path = adata.uns["files"]["fragments"]
-    fragments = tools.fetch_regions_to_df(fragment_path=fragment_path, features=region)
-
-    fragments["length"] = fragments.End - fragments.Start
-    fragments.set_index(keys="Cell", inplace=True)
-    if barcodes and barcodes in adata.obs.columns:
-        fragments = fragments.join(adata.obs.set_index(barcodes), how="right")
+    # Parse region
+    if ':' in region:
+        chrom, pos = region.split(':')
+        start, end = pos.split('-')
+    elif '-' in region:
+        chrom, pos = region.split('-', 1)
+        start, end = pos.split('-')
     else:
-        fragments = fragments.join(adata.obs, how="right")
-
-    # Handle sns.distplot deprecation and sns.histplot addition
-    hist = sns.histplot if hasattr(sns, "histplot") else sns.distplot
-
-    binwidth = 5
-    if hasattr(sns, "histplot"):
-        kwargs = {"binwidth": binwidth}
-    else:
-        n_bins = int(np.ceil(fragments.length.max() / binwidth))
-        kwargs = {"bins": n_bins, "kde": False}
-
+        raise ValueError("Region must be in format 'chr1:1-2000000' or 'chr1-1-2000000'")
+    
+    start = int(start)
+    end = int(end)
+    
+    # Get fragment data
+    if 'fragments' not in adata.uns['atac']:
+        raise ValueError("Fragment data not found. Please load fragment data first.")
+    
+    fragments = adata.uns['atac']['fragments']
+    
+    # Filter fragments by region
+    region_fragments = fragments[(fragments['chrom'] == chrom) & 
+                               (fragments['start'] >= start) & 
+                               (fragments['end'] <= end)]
+    
+    # Calculate fragment lengths
+    fragment_lengths = region_fragments['end'] - region_fragments['start']
+    
+    # Create plot
+    fig, ax = plt.subplots()
+    
     if groupby is not None:
-        if isinstance(groupby, str):
-            groupby = [groupby]
-        if len(groupby) > 2:
-            raise ValueError("Maximum 2 categories in groupby")
-        elif len(groupby) == 2:
-            g = sns.FacetGrid(fragments, col=groupby[0], row=groupby[1], sharey=False)
-        elif len(groupby) == 1:
-            g = sns.FacetGrid(fragments, col=groupby[0], sharey=False)
-        g.map(hist, "length", **kwargs)
-        g.set_xlabels("Fragment length (bp)")
+        if barcodes is None:
+            raise ValueError("barcodes must be specified when using groupby")
+        
+        # Group fragment lengths by groupby categories
+        groups = adata.obs.groupby(groupby)
+        for name, group in groups:
+            group_barcodes = group[barcodes]
+            group_fragments = region_fragments[region_fragments['barcode'].isin(group_barcodes)]
+            group_lengths = group_fragments['end'] - group_fragments['start']
+            sns.histplot(group_lengths, ax=ax, label=name, alpha=0.5, kde=True)
+        
+        ax.legend(title=groupby)
     else:
-        # Handle sns.distplot deprecation and sns.histplot addition
-        g = hist(fragments.length, **kwargs)
-        g.set_xlabel("Fragment length (bp)")
-    g.set(xlim=(0, 1000))
-
-    savefig_or_show("fragment_histogram_", show=show, save=save)
+        sns.histplot(fragment_lengths, ax=ax, kde=True)
+    
+    ax.set_xlabel('Fragment Length (bp)')
+    ax.set_ylabel('Count')
+    ax.set_title(f'Fragment Length Distribution in {region}')
+    
+    if save:
+        if isinstance(save, str):
+            plt.savefig(save)
+        else:
+            plt.savefig(f'fragment_histogram_{region}.png')
+    
+    if show is None or show:
+        plt.show()
+    else:
+        return ax

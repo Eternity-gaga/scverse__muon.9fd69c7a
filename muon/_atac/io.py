@@ -49,9 +49,6 @@ def read_snap(filename: PathLike, matrix: str, bin_size: Optional[int] = None):
 
     from scipy.sparse import csr_matrix
     import h5py
-
-    # Allow both PM and pm
-    matrix = matrix.lower()
     assert matrix in ["pm", "gm", "am", "peaks", "genes", "bins"]
     if bin_size is not None:
         if matrix not in ["bm", "bins"]:
@@ -61,7 +58,6 @@ def read_snap(filename: PathLike, matrix: str, bin_size: Optional[int] = None):
 
     if matrix == "pm" or matrix == "peaks":
         if "PM" in f:
-            chrom = np.array(f["PM"]["peakChrom"]).astype(str)
             start = np.array(f["PM"]["peakStart"])
             end = np.array(f["PM"]["peakEnd"])
             idx = np.array(f["PM"]["idx"]) - 1
@@ -75,7 +71,6 @@ def read_snap(filename: PathLike, matrix: str, bin_size: Optional[int] = None):
                 + "-"
                 + np.char.array(end).astype("str")
             )
-            var = pd.DataFrame({"Chromosome": chrom, "Start": start, "End": end}, index=features)
         else:
             raise AttributeError("PM is not available in the snap file")
 
@@ -97,11 +92,8 @@ def read_snap(filename: PathLike, matrix: str, bin_size: Optional[int] = None):
                 raise ValueError(
                     f"Argument bin_size has to be defined. Available bin sizes: {', '.join([str(i) for i in bin_sizes])}."
                 )
-
-            am = f["AM"][str(bin_size)]
             chrom = np.array(am["binChrom"]).astype(str)
             start = np.array(am["binStart"])
-            idx = np.array(am["idx"]) - 1
             idy = np.array(am["idy"]) - 1
             count = np.array(am["count"])
 
