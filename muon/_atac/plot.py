@@ -194,7 +194,8 @@ def lsi(data: Union[AnnData, MuData], **kwargs) -> Union[Axes, List[Axes], None]
     return embedding(data, basis="lsi", **kwargs)
 
 
-def umap(data: Union[AnnData, MuData], **kwargs) -> Union[Axes, List[Axes], None]:
+def umap(data: Union[AnnData, MuData], **kwargs) ->Union[Axes, List[Axes], None
+    ]:
     """
     Scatter plot in UMAP space
 
@@ -282,10 +283,6 @@ def tss_enrichment(
             color = [color]
 
         groups = data.obs.groupby(color)
-
-        for name, group in groups:
-            ad = data[group.index]
-            _tss_enrichment_single(ad, ax, label=name)
     else:
         _tss_enrichment_single(data, ax)
 
