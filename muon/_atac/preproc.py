@@ -207,11 +207,11 @@ def scopen(
     print(f"Number of peaks: {m}\nNumber of cells: {n}")
     print(f"Number of non-zeros before imputation: {np.count_nonzero(data)}")
 
-    rho = min_rho + (max_rho - min_rho) * (max_n_open_regions - n_open_regions) / (
+    rho = min_rho + (
         max_n_open_regions - min_n_open_regions
     )
 
-    data = data[:, :] * (1 / (1 - rho))
+    data = data[:, :] * rho
 
     # Run bounded non-negative matrix factorisation
     w_hat, h_hat, _ = non_negative_factorization(
