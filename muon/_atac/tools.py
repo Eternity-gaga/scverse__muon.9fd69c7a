@@ -79,12 +79,8 @@ def lsi(data: Union[AnnData, MuData], scale_embeddings=True, n_comps=50):
 #
 
 
-def add_peak_annotation(
-    data: Union[AnnData, MuData],
-    annotation: Union[str, pd.DataFrame],
-    sep: str = "\t",
-    return_annotation: bool = False,
-):
+def add_peak_annotation(data: Union[AnnData, MuData], annotation: Union[str,
+    pd.DataFrame], sep: str='\t', return_annotation: bool=False):
     """
     Parse peak annotation file and add it to the .uns["atac"]["peak_annotation"]
 
@@ -108,63 +104,28 @@ def add_peak_annotation(
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
+    # Read annotation if it's a file path
     if isinstance(annotation, str):
-        pa = pd.read_csv(annotation, sep=sep)
-    else:
-        pa = annotation
+        if not os.path.exists(annotation):
+            raise FileNotFoundError(f"Annotation file {annotation} not found")
+        annotation = pd.read_csv(annotation, sep=sep)
 
-    # Convert null values to empty strings
-    pa.loc[pa.gene.isnull(), "gene"] = ""
-    pa.loc[pa.distance.isnull(), "distance"] = ""
-    pa.loc[pa.peak_type.isnull(), "peak_type"] = ""
+    # Check required columns
+    required_cols = {'peak', 'gene', 'distance', 'peak_type'}
+    if not required_cols.issubset(annotation.columns):
+        missing = required_cols - set(annotation.columns)
+        raise ValueError(f"Annotation is missing required columns: {missing}")
 
-    # If peak name is not in the annotation table, reconstruct it:
-    # peak = chrom:start-end
-    if "peak" not in pa.columns:
-        if "chrom" in pa.columns and "start" in pa.columns and "end" in pa.columns:
-            pa["peak"] = (
-                pa["chrom"].astype(str)
-                + ":"
-                + pa["start"].astype(str)
-                + "-"
-                + pa["end"].astype(str)
-            )
-        else:
-            raise AttributeError(
-                f"Peak annotation does not in contain neighter peak column nor chrom, start, and end columns."
-            )
+    # Set peak as index
+    annotation = annotation.set_index('peak')
 
-    # Split genes, distances, and peaks into individual records
-    pa_g = pd.DataFrame(pa.gene.str.split(";").tolist(), index=pa.peak).stack()
-    pa_d = pd.DataFrame(pa.distance.astype(str).str.split(";").tolist(), index=pa.peak).stack()
-    pa_p = pd.DataFrame(pa.peak_type.str.split(";").tolist(), index=pa.peak).stack()
-
-    # Make a long dataframe indexed by gene
-    pa_long = pd.concat(
-        [pa_g.reset_index()[["peak", 0]], pa_d.reset_index()[[0]], pa_p.reset_index()[[0]]], axis=1
-    )
-    pa_long.columns = ["peak", "gene", "distance", "peak_type"]
-    pa_long = pa_long.set_index("gene")
-
-    # chrX_NNNNN_NNNNN -> chrX:NNNNN-NNNNN
-    pa_long.peak = [peak.replace("_", ":", 1).replace("_", "-", 1) for peak in pa_long.peak]
-
-    # Make distance values integers with 0 for intergenic peaks
-    # DEPRECATED: Make distance values nullable integers
-    # See https://pandas.pydata.org/pandas-docs/stable/user_guide/integer_na.html
-    null_distance = pa_long.distance == ""
-    pa_long.loc[null_distance, "distance"] = 0
-    pa_long.distance = pa_long.distance.astype(float).astype(int)
-    # DEPRECATED: Int64 is not recognized when saving HDF5 files with scanpy.write
-    # pa_long.distance = pa_long.distance.astype(int).astype("Int64")
-    # pa_long.distance[null_distance] = np.nan
-
+    # Store annotation in the appropriate location
     if "atac" not in adata.uns:
-        adata.uns["atac"] = dict()
-    adata.uns["atac"]["peak_annotation"] = pa_long
+        adata.uns["atac"] = {}
+    adata.uns["atac"]["peak_annotation"] = annotation
 
     if return_annotation:
-        return pa_long
+        return annotation
 
 
 def add_peak_annotation_gene_names(
