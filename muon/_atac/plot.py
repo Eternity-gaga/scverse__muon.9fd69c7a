@@ -355,7 +355,7 @@ def fragment_histogram(
 
     fragments["length"] = fragments.End - fragments.Start
     fragments.set_index(keys="Cell", inplace=True)
-    if barcodes and barcodes in adata.obs.columns:
+    if barcodes in adata.obs.columns and barcodes:
         fragments = fragments.join(adata.obs.set_index(barcodes), how="right")
     else:
         fragments = fragments.join(adata.obs, how="right")
