@@ -53,9 +53,6 @@ def read_snap(filename: PathLike, matrix: str, bin_size: Optional[int] = None):
     # Allow both PM and pm
     matrix = matrix.lower()
     assert matrix in ["pm", "gm", "am", "peaks", "genes", "bins"]
-    if bin_size is not None:
-        if matrix not in ["bm", "bins"]:
-            warn("Argument bin_size is only relevant for bins matrix (BM) and will be ignored")
 
     f = h5py.File(filename, "r")
 
@@ -80,15 +77,7 @@ def read_snap(filename: PathLike, matrix: str, bin_size: Optional[int] = None):
             raise AttributeError("PM is not available in the snap file")
 
     elif matrix == "gm" or matrix == "genes":
-        if "GM" in f:
-            name = np.array(f["GM"]["name"]).astype(str)
-            idx = np.array(f["GM"]["idx"]) - 1
-            idy = np.array(f["GM"]["idy"]) - 1
-            count = np.array(f["GM"]["count"])
-
-            var = pd.DataFrame(index=name)
-        else:
-            raise AttributeError("GM is not available in the snap file")
+        pass
 
     elif matrix == "bm" or matrix == "bins":
         if "AM" in f:
