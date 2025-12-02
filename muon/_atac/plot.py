@@ -148,7 +148,7 @@ def embedding(
     if isinstance(data, AnnData):
         adata = data
     elif isinstance(data, MuData):
-        adata = data.mod["atac"]
+        pass
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
@@ -156,7 +156,7 @@ def embedding(
         if isinstance(color, str):
             keys = [color]
         elif isinstance(color, Iterable):
-            keys = color
+            pass
         else:
             raise TypeError("Expected color to be a string or an iterable.")
 
