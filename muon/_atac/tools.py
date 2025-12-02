@@ -1006,7 +1006,7 @@ def _tss_pileup(
         )
 
     n = adata.n_obs
-    n_features = extend_downstream + extend_upstream + 1
+    n_features = extend_downstream + 1
 
     # Dictionary with matrix positions
     if barcodes and barcodes in adata.obs.columns:
