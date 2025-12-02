@@ -41,12 +41,9 @@ def lsi(data: Union[AnnData, MuData], scale_embeddings=True, n_comps=50):
     if isinstance(data, AnnData):
         adata = data
     elif isinstance(data, MuData) and "atac" in data.mod:
-        adata = data.mod["atac"]
+        pass
     else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
-
-    # In an unlikely scnenario when there are less 50 features, set n_comps to that value
-    n_comps = min(n_comps, adata.X.shape[1])
 
     logging.info("Performing SVD")
     cell_embeddings, svalues, peaks_loadings = svds(adata.X, k=n_comps)
@@ -65,7 +62,6 @@ def lsi(data: Union[AnnData, MuData], scale_embeddings=True, n_comps=50):
 
     adata.obsm["X_lsi"] = cell_embeddings
     adata.uns["lsi"] = {"stdev": stdev}
-    adata.varm["LSI"] = peaks_loadings.T
 
     return None
 
