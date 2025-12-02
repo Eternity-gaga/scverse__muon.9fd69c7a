@@ -823,7 +823,21 @@ def snf(
         sorted_columns = np.apply_along_axis(np.sort, 1, dist)
 
         def finite_mean(x, *args, **kwargs):
-            return np.mean(x[~np.isinf(x)], *args, **kwargs)
+            """Calculate the mean of an array ignoring non-finite values.
+    
+            Parameters
+            ----------
+            x : array-like
+                Input array containing numbers and possibly non-finite values
+            *args, **kwargs
+                Additional arguments passed to numpy.nanmean
+    
+            Returns
+            -------
+            float
+                Mean of finite values in the input array
+            """
+            return np.nanmean(x, *args, **kwargs)
 
         means = np.apply_along_axis(finite_mean, 1, sorted_columns[:, 1 : k + 1]) + eps
         sig = np.add.outer(means, means) / 3 + dist / 3 + eps
