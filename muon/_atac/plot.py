@@ -130,16 +130,10 @@ def _average_peaks(
     return (x, attr_names, tmp_names)
 
 
-def embedding(
-    data: Union[AnnData, MuData],
-    basis: str,
-    color: Optional[Union[str, List[str]]] = None,
-    average: Optional[str] = "total",
-    func: Optional[str] = "mean",
-    use_raw: bool = True,
-    layer: Optional[str] = None,
-    **kwargs,
-):
+def embedding(data: Union[AnnData, MuData], basis: str, color: Optional[
+    Union[str, List[str]]]=None, average: Optional[str]='total', func:
+    Optional[str]='mean', use_raw: bool=True, layer: Optional[str]=None, **
+    kwargs):
     """
     Scatter plot in the define basis
 
@@ -155,25 +149,21 @@ def embedding(
     if color is not None:
         if isinstance(color, str):
             keys = [color]
-        elif isinstance(color, Iterable):
-            keys = color
         else:
-            raise TypeError("Expected color to be a string or an iterable.")
-
-        x, attr_names, _ = _average_peaks(
-            adata=adata, keys=keys, average=average, func=func, use_raw=use_raw, layer=layer
+            keys = color
+        
+        x, attr_names, tmp_names = _average_peaks(
+            adata=adata,
+            keys=keys,
+            average=average,
+            func=func,
+            use_raw=use_raw,
+            layer=layer,
         )
-        ad = AnnData(x, obs=adata.obs, obsm=adata.obsm)
-        retval = sc.pl.embedding(ad, basis=basis, color=attr_names, **kwargs)
-        for aname in attr_names:
-            try:
-                adata.uns[f"{aname}_colors"] = ad.uns[f"{aname}_colors"]
-            except KeyError:
-                pass
-        return retval
-
+        ad = AnnData(x, obs=adata.obs)
+        return sc.pl.embedding(ad, basis=basis, color=attr_names, **kwargs)
     else:
-        return sc.pl.embedding(adata, basis=basis, use_raw=use_raw, layer=layer, **kwargs)
+        return sc.pl.embedding(adata, basis=basis, **kwargs)
 
 
 def pca(data: Union[AnnData, MuData], **kwargs) -> Union[Axes, List[Axes], None]:
@@ -375,10 +365,6 @@ def fragment_histogram(
             groupby = [groupby]
         if len(groupby) > 2:
             raise ValueError("Maximum 2 categories in groupby")
-        elif len(groupby) == 2:
-            g = sns.FacetGrid(fragments, col=groupby[0], row=groupby[1], sharey=False)
-        elif len(groupby) == 1:
-            g = sns.FacetGrid(fragments, col=groupby[0], sharey=False)
         g.map(hist, "length", **kwargs)
         g.set_xlabels("Fragment length (bp)")
     else:
