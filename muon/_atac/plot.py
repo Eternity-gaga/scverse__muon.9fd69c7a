@@ -194,7 +194,8 @@ def lsi(data: Union[AnnData, MuData], **kwargs) -> Union[Axes, List[Axes], None]
     return embedding(data, basis="lsi", **kwargs)
 
 
-def umap(data: Union[AnnData, MuData], **kwargs) -> Union[Axes, List[Axes], None]:
+def umap(data: Union[AnnData, MuData], **kwargs) ->Union[Axes, List[Axes], None
+    ]:
     """
     Scatter plot in UMAP space
 
