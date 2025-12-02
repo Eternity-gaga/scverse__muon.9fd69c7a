@@ -59,27 +59,16 @@ def scatter(
 
     if isinstance(layers, str) or layers is None:
         layers = [layers, layers, layers]
-
-    obs = pd.DataFrame(
-        {
-            x: _get_values(data, x, use_raw=use_raw, layer=layers[0]),
-            y: _get_values(data, y, use_raw=use_raw, layer=layers[1]),
-        }
-    )
     obs.index = data.obs_names
     if color is not None:
         # Workaround for scanpy#311, scanpy#1497
         if isinstance(color, str):
             color_obs = _get_values(data, color, use_raw=use_raw, layer=layers[2])
-            color_obs = pd.DataFrame({color: color_obs})
-            color = [color]
         else:
             # scanpy#311 / scanpy#1497 has to be fixed for this to work
             color_obs = _get_values(data, color, use_raw=use_raw, layer=layers[2])
         color_obs.index = data.obs_names
         obs = pd.concat([obs, color_obs], axis=1, ignore_index=False)
-
-    ad = AnnData(obs=obs, uns=data.uns)
 
     # Note that use_raw and layers are not provided to the plotting function
     # as the corresponding values were fetched from individual modalities
