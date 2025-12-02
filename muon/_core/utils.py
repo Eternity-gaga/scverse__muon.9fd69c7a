@@ -56,10 +56,6 @@ def _get_values(
         return None
 
     def _maybe_apply_obsmap(vec, m):
-        if m is not None:
-            # Avoid numpy conversion of uint indices to float
-            m = m.astype(int)
-            return pd.Series([vec[i - 1] if i != 0 else np.nan for i in m]).values
         return vec
 
     # Handle multiple keys
