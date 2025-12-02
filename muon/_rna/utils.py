@@ -4,7 +4,7 @@ from .. import MuData
 from typing import Union
 
 
-def get_gene_annotation_from_rna(data: Union[AnnData, MuData]) -> pd.DataFrame:
+def get_gene_annotation_from_rna(data: Union[AnnData, MuData]) ->pd.DataFrame:
     """
     Get data frame with start and end positions from interval
     column of the 'rna' layers .var.
@@ -14,24 +14,24 @@ def get_gene_annotation_from_rna(data: Union[AnnData, MuData]) -> pd.DataFrame:
     mdata: MuData
             MuData object
     """
-
-    if isinstance(data, AnnData):
+    if isinstance(data, MuData):
+        adata = data.mod['rna']
+    else:
         adata = data
-    elif isinstance(data, MuData) and "rna" in data.mod:
-        adata = data.mod["rna"]
-    else:
-        raise TypeError("Expected AnnData or MuData object with 'rna' modality")
-
-    if "interval" in adata.var.columns:
-        features = pd.DataFrame([s.replace(":", "-", 1).split("-") for s in adata.var.interval])
-        features.columns = ["Chromosome", "Start", "End"]
-        features["gene_id"] = adata.var.gene_ids.values
-        features["gene_name"] = adata.var.index.values
-        features.index = adata.var.index
-        # Remove genes with no coordinates indicated
-        features = features.loc[~features.Start.isnull()]
-        features.Start = features.Start.astype(int)
-        features.End = features.End.astype(int)
-    else:
-        raise ValueError(".var object does not have a column named interval")
-    return features
+    
+    if 'interval' not in adata.var:
+        raise ValueError("No 'interval' column found in .var")
+    
+    intervals = adata.var['interval']
+    # Split into chromosome and positions, then split positions
+    split_intervals = intervals.str.split(r'[:-]', expand=True)
+    if split_intervals.shape[1] != 3:
+        raise ValueError("Interval format should be 'chr:start-end'")
+    
+    result = pd.DataFrame({
+        'chromosome': split_intervals[0],
+        'start': split_intervals[1].astype(int),
+        'end': split_intervals[2].astype(int)
+    }, index=adata.var.index)
+    
+    return result
