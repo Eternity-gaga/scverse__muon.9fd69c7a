@@ -270,7 +270,7 @@ def embedding(
     return retval
 
 
-def mofa(mdata: MuData, **kwargs) -> Union[Axes, List[Axes], None]:
+def mofa(mdata: MuData, **kwargs) ->Union[Axes, List[Axes], None]:
     """
     Scatter plot in MOFA factors coordinates
 
