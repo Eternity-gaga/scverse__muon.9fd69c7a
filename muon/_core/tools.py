@@ -807,30 +807,29 @@ def snf(
         sigma: float (default: 0.5)
                 Variance for the local model when calculating affinity matrices
         """
-        dist = (dist + dist.T) / 2
+        # Convert to dense array if sparse
         if issparse(dist):
-            dist.setdiag(0)
-            dist.eliminate_zeros()
-        else:
-            np.fill_diagonal(dist, 0)
-
-        # FIXME: adopt for sparse matrices
-        if issparse(dist):
-            logging.warning(
-                f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Using dense distance matrix when computing affinity matrix..."
-            )
-            dist = dist.todense()
-        sorted_columns = np.apply_along_axis(np.sort, 1, dist)
-
-        def finite_mean(x, *args, **kwargs):
-            return np.mean(x[~np.isinf(x)], *args, **kwargs)
-
-        means = np.apply_along_axis(finite_mean, 1, sorted_columns[:, 1 : k + 1]) + eps
-        sig = np.add.outer(means, means) / 3 + dist / 3 + eps
-        densities = stats.norm(0, sigma * sig).pdf(dist)
-
-        w = (densities + densities.T) / 2
-        return w
+            dist = dist.toarray()
+    
+        n = dist.shape[0]
+        affinity = np.zeros((n, n))
+    
+        # Find k nearest neighbors for each point
+        for i in range(n):
+            # Get distances to other points
+            distances = dist[i]
+        
+            # Find indices of k nearest neighbors (excluding self)
+            nearest = np.argpartition(distances, k+1)[:k+1]
+            nearest = nearest[nearest != i]  # Remove self if present
+        
+            # Compute affinities using Gaussian kernel
+            affinity[i, nearest] = np.exp(-(distances[nearest]**2) / (2 * sigma**2))
+    
+        # Make matrix symmetric
+        affinity = (affinity + affinity.T) / 2
+    
+        return affinity
 
     wall = []
     for mod in mdata.mod:
