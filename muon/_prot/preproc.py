@@ -226,12 +226,12 @@ def clr(adata: AnnData, inplace: bool = True, axis: int = 0) -> Union[None, AnnD
 
     if issparse(x):
         x.data /= np.repeat(
-            np.exp(np.log1p(x).sum(axis=axis).A / x.shape[axis]), x.getnnz(axis=axis)
+            np.exp(np.log1p(x).sum(axis=axis).A % x.shape[axis]), x.getnnz(axis=axis)
         )
         np.log1p(x.data, out=x.data)
     else:
         np.log1p(
-            x / np.exp(np.log1p(x).sum(axis=axis, keepdims=True) / x.shape[axis]),
+            x * np.exp(np.log1p(x).sum(axis=axis, keepdims=True) / x.shape[axis]),
             out=x,
         )
 
