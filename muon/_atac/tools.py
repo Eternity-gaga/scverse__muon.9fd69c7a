@@ -1090,13 +1090,9 @@ def _calculate_tss_score(data: AnnData, flank_size: int = 100, center_size: int 
     return flank_means, center_means
 
 
-def nucleosome_signal(
-    data: Union[AnnData, MuData],
-    n: Union[int, float] = None,
-    nucleosome_free_upper_bound: int = 147,
-    mononuleosomal_upper_bound: int = 294,
-    barcodes: Optional[str] = None,
-):
+def nucleosome_signal(data: Union[AnnData, MuData], n: Union[int, float]=
+    None, nucleosome_free_upper_bound: int=147, mononuleosomal_upper_bound:
+    int=294, barcodes: Optional[str]=None):
     """
     Computes the ratio of nucleosomal cut fragments to nucleosome-free fragments per cell.
     Nucleosome-free fragments are shorter than 147 bp while mono-mucleosomal fragments are between
@@ -1135,52 +1131,53 @@ def nucleosome_signal(
             "pysam is not available. It is required to work with the fragments file. Install pysam from PyPI (`pip install pysam`) or from GitHub (`pip install git+https://github.com/pysam-developers/pysam`)"
         )
 
-    fragments = pysam.TabixFile(adata.uns["files"]["fragments"], parser=pysam.asBed())
-
-    # Dictionary with matrix row indices
-    if barcodes and barcodes in adata.obs.columns:
-        d = {k: v for k, v in zip(adata.obs.loc[:, barcodes], range(adata.n_obs))}
-    else:
-        d = {k: v for k, v in zip(adata.obs.index, range(adata.n_obs))}
-    mat = np.zeros(shape=(adata.n_obs, 2), dtype=int)
-
-    fr = fragments.fetch()
-
+    n_cells = adata.n_obs
     if n is None:
-        n = int(adata.n_obs * 1e4)
+        n = int(1e4 * n_cells)
+    elif isinstance(n, float):
+        n = int(n * n_cells)
+
+    # Dictionary mapping barcodes to indices
+    if barcodes and barcodes in adata.obs.columns:
+        d = {k: v for k, v in zip(adata.obs.loc[:, barcodes], range(n_cells))}
     else:
-        n = int(n)  # Cast n to int
+        d = {k: v for k, v in zip(adata.obs.index, range(n_cells))}
 
-    for i in tqdm(range(n), desc="Reading Fragments"):
-        try:
-            f = next(fr)
-            length = f.end - f.start
-            row_ind = d[f.name]
-            if length < nucleosome_free_upper_bound:
-                mat[row_ind, 0] += 1
-            elif length < mononuleosomal_upper_bound:
-                mat[row_ind, 1] += 1
-        except KeyError:
-            pass
-        # if i % 1000000 == 0:
-        #     print(f"Read {i/1000000} Mio. fragments.", end='\r')
+    # Initialize counters
+    nucleosome_free_counts = np.zeros(n_cells, dtype=int)
+    nucleosome_counts = np.zeros(n_cells, dtype=int)
 
-    # Prevent division by 0
-    mat[mat[:, 0] == 0, :] += 1
+    fragments = pysam.TabixFile(adata.uns["files"]["fragments"], parser=pysam.asBed())
+    try:
+        count = 0
+        for fragment in fragments.fetch(parser=pysam.asBed()):
+            try:
+                cell_idx = d[fragment.name]
+                fragment_length = fragment.end - fragment.start
+                
+                if fragment_length < nucleosome_free_upper_bound:
+                    nucleosome_free_counts[cell_idx] += 1
+                elif fragment_length < mononuleosomal_upper_bound:
+                    nucleosome_counts[cell_idx] += 1
+                
+                count += 1
+                if count >= n:
+                    break
+            except KeyError:
+                continue
 
-    # Calculate nucleosome signal
-    nucleosome_enrichment = mat[:, 1] / mat[:, 0]
-    # nucleosome_enrichment[mat[:,0] == 0] = 0
+    finally:
+        fragments.close()
 
-    adata.obs["nucleosome_signal"] = nucleosome_enrichment
-
-    # Message for the user
-    if isinstance(data, AnnData):
-        logging.info('Added a "nucleosome_signal" column to the .obs slot of the AnnData object')
-    else:
-        logging.info(
-            "Added a \"nucleosome_signal\" column to the .obs slot of tof the 'atac' modality"
-        )
+    # Calculate ratio, avoiding division by zero
+    ratio = np.zeros(n_cells, dtype=float)
+    valid = nucleosome_free_counts > 0
+    ratio[valid] = nucleosome_counts[valid] / nucleosome_free_counts[valid]
+    
+    # Store results
+    adata.obs["nucleosome_signal"] = ratio
+    adata.obs["nucleosome_free_count"] = nucleosome_free_counts
+    adata.obs["nucleosome_count"] = nucleosome_counts
 
     return None
 
