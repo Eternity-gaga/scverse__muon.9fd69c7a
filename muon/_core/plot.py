@@ -143,9 +143,6 @@ def embedding(
         basis = "X_" + basis
 
     if basis in data.obsm:
-        adata = data
-        basis_mod = basis
-    else:
         # basis is not a joint embedding
         try:
             mod, basis_mod = basis.split(":")
@@ -169,6 +166,9 @@ def embedding(
                 raise ValueError(
                     f"Basis {basis_mod} is not present in the modality {mod} with no embeddings"
                 )
+    else:
+        adata = data
+        basis_mod = basis
 
     obs = data.obs.loc[adata.obs.index.values]
 
