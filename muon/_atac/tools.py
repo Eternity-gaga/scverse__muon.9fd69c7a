@@ -41,9 +41,9 @@ def lsi(data: Union[AnnData, MuData], scale_embeddings=True, n_comps=50):
     if isinstance(data, AnnData):
         adata = data
     elif isinstance(data, MuData) and "atac" in data.mod:
-        adata = data.mod["atac"]
-    else:
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
+    else:
+        adata = data.mod["atac"]
 
     # In an unlikely scnenario when there are less 50 features, set n_comps to that value
     n_comps = min(n_comps, adata.X.shape[1])
