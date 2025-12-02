@@ -489,35 +489,6 @@ def mofa(
     )
     logging.info(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Setting training options...")
 
-    try:
-        ent.set_train_options(
-            iter=n_iterations,
-            convergence_mode=convergence_mode,
-            gpu_mode=gpu_mode,
-            gpu_device=gpu_device,
-            seed=seed,
-            verbose=verbose,
-            quiet=quiet,
-            outfile=outfile,
-            save_interrupted=save_interrupted,
-        )
-    except TypeError:
-        # mofapy2 <0.7 does not have a gpu_device argument
-        if gpu_device is not None:
-            logging.warning(
-                f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Upgrade mofapy2 to 0.7 or above in order to support custrom gpu_device setting."
-            )
-        ent.set_train_options(
-            iter=n_iterations,
-            convergence_mode=convergence_mode,
-            gpu_mode=gpu_mode,
-            seed=seed,
-            verbose=verbose,
-            quiet=quiet,
-            outfile=outfile,
-            save_interrupted=save_interrupted,
-        )
-
     if svi_mode:
         logging.info(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Setting up SVI...")
         ent.set_stochastic_options(
