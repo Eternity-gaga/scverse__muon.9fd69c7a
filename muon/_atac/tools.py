@@ -875,16 +875,10 @@ def count_fragments_features(
         fragments.close()
 
 
-def tss_enrichment(
-    data: Union[AnnData, MuData],
-    features: Optional[pd.DataFrame] = None,
-    extend_upstream: int = 1000,
-    extend_downstream: int = 1000,
-    n_tss: int = 2000,
-    return_tss: bool = True,
-    random_state=None,
-    barcodes: Optional[str] = None,
-):
+def tss_enrichment(data: Union[AnnData, MuData], features: Optional[pd.
+    DataFrame]=None, extend_upstream: int=1000, extend_downstream: int=1000,
+    n_tss: int=2000, return_tss: bool=True, random_state=None, barcodes:
+    Optional[str]=None):
     """
     Calculate TSS enrichment according to ENCODE guidelines. Adds a column `tss_score` to the `.obs` DataFrame and
     optionally returns a tss score object.
@@ -925,47 +919,40 @@ def tss_enrichment(
         raise TypeError("Expected AnnData or MuData object with 'atac' modality")
 
     if features is None:
-        # Try to gene gene annotation in the data.mod['rna']
-        if (
-            isinstance(data, MuData)
-            and "rna" in data.mod
-            and "interval" in data.mod["rna"].var.columns
-        ):
+        if isinstance(data, MuData) and "rna" in data.mod:
             features = get_gene_annotation_from_rna(data)
         else:
-            raise ValueError(
-                "Argument `features` is required. It should be a BED-like DataFrame with gene coordinates and names."
-            )
+            raise ValueError("Features must be provided as a DataFrame")
 
+    # Check required columns
+    required_cols = {'Chromosome', 'Start', 'End'}
+    if not required_cols.issubset(features.columns):
+        raise ValueError(f"Features DataFrame must contain columns: {required_cols}")
+
+    # Sample TSS sites if there are more than n_tss
     if features.shape[0] > n_tss:
-        # Only use n_tss randomly chosen sites to make function faster
         features = features.sample(n=n_tss, random_state=random_state)
 
-    # Pile up tss regions
-    tss_pileup = _tss_pileup(
+    # Get TSS pileup matrix
+    tss_adata = _tss_pileup(
         adata,
         features,
         extend_upstream=extend_upstream,
         extend_downstream=extend_downstream,
-        barcodes=barcodes,
+        barcodes=barcodes
     )
 
-    flank_means, center_means = _calculate_tss_score(data=tss_pileup)
-
-    tss_pileup.X = tss_pileup.X / flank_means[:, None]
-
+    # Calculate TSS scores
+    flank_means, center_means = _calculate_tss_score(tss_adata)
     tss_scores = center_means / flank_means
 
-    adata.obs["tss_score"] = tss_scores
-    tss_pileup.obs["tss_score"] = tss_scores
-
-    if isinstance(data, AnnData):
-        logging.info('Added a "tss_score" column to the .obs slot of the AnnData object')
-    else:
-        logging.info("Added a \"tss_score\" column to the .obs slot of tof the 'atac' modality")
+    # Add scores to original AnnData
+    adata.obs['tss_score'] = tss_scores
 
     if return_tss:
-        return tss_pileup
+        return tss_adata
+    else:
+        return adata
 
 
 def _tss_pileup(
